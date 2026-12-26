@@ -58,3 +58,11 @@
 2. 推送本機乾淨 `main` 分支，啟用 GitHub Pages（`main` / root）。
 3. 確認正式站 `index.html`、`version.js`（`v001`）、`offline.html`、`history/index.json` 可用後，投遞 `directory-queue`（`webApps` 同步 `tools/directory-names.json` 18 語系並標記 `Beta`）。
 4. 未來轉正（移除 `Beta`）前，須先通過 5 角色黑盒假人驗貨（Persona QA）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T12:28:16.686Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/ink-calligraphy（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/ink-calligraphy/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs ink-calligraphy --sync --queue` 投遞至 `webApps` 待合批收錄。
