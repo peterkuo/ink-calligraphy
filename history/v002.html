@@ -1,0 +1,4268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#efe9dc">
+  <meta name="description" content="Ink Calligraphy — practice brush calligraphy on Xuan rice paper with velocity pressure, flying-white strokes, ink bleed, tracing copybooks, and PNG export. 100% offline, zero ads.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ink Calligraphy">
+  <meta property="og:description" content="Minimalist brush calligraphy and copybook practice on rice paper. Velocity pressure, flying-white dry brush, ink bleed, grids, tracing guides, and PNG export.">
+  <title>Ink Calligraphy</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #efe9dc;
+  --paper: #f8f4ea;
+  --surface: #fbf8f1;
+  --ink: #22201c;
+  --muted: #5c574e;
+  --accent: #9f3228;
+  --accent-hover: #862820;
+  --line: #d9d1c2;
+  --control: #e6dfd0;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 20px;
+  --serif: "Songti TC", "Noto Serif TC", "PMingLiU", "PingFang TC", "Hiragino Mincho ProN", "Yu Mincho", "Georgia", serif;
+  font: 100%/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(18px, 3svh, 36px); }
+}
+
+@media (max-height: 500px) {
+  :root { --top-gap: 12px; }
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+html, body {
+  margin: 0;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(12px, env(safe-area-inset-right))
+           max(12px, env(safe-area-inset-bottom))
+           max(12px, env(safe-area-inset-left));
+  display: flex;
+  justify-content: center;
+}
+
+.workspace {
+  width: min(100%, 56rem);
+  min-width: 0;
+  min-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--top-gap) - max(12px, env(safe-area-inset-bottom)));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 2px;
+  min-width: 0;
+}
+
+#appTitle {
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.meta-line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35em;
+  color: var(--muted);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.beta-tag { font-weight: 500; }
+.author-credit { opacity: 0.86; }
+
+/* Buttons & inputs */
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font: inherit;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--control);
+  color: var(--ink);
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+button:hover:not(:disabled), #offline:hover { filter: brightness(0.95); }
+button:active:not(:disabled), #offline:active { filter: brightness(0.89); }
+button:disabled { opacity: 0.38; cursor: default; }
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.icon-btn {
+  padding: 0;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  background: transparent;
+  border-color: var(--line);
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--control);
+  filter: none;
+}
+
+.primary-btn {
+  background: var(--accent);
+  color: #fffaf5;
+  font-weight: 600;
+  border-color: transparent;
+}
+
+.primary-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+  filter: none;
+}
+
+.secondary-btn {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* Rice paper stage */
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.paper-frame {
+  position: relative;
+  width: min(100%, 600px, max(260px, calc(100dvh - 210px)));
+  aspect-ratio: 1 / 1;
+  background: var(--paper);
+  border: 1px solid #d4cbb8;
+  border-radius: 6px;
+  box-shadow: 0 8px 26px rgba(42, 34, 22, 0.08), 0 1px 3px rgba(42, 34, 22, 0.05);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.paper-frame canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#inkCanvas {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* Bottom dock: 1 row on desktop, max 2 clean rows on mobile portrait */
+.dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding-top: 2px;
+}
+
+.dock-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tool-btn {
+  padding: 0 10px;
+  min-width: var(--tap-min);
+  height: 46px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 0.94rem;
+}
+
+.step-btn {
+  width: 44px;
+  padding: 0;
+}
+
+.template-btn {
+  min-width: 52px;
+  padding: 0 12px;
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.brush-btn {
+  width: 46px;
+  padding: 0;
+}
+
+.brush-swatch {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #141311;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--line);
+}
+
+.clear-btn {
+  color: var(--muted);
+}
+
+.clear-btn:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: #d9b6b2;
+}
+
+.tool-btn.primary-btn {
+  background: var(--accent);
+  color: #fffaf5;
+  border-color: transparent;
+  padding-inline: 16px;
+  font-weight: 600;
+}
+
+/* Mobile portrait: strict 2-row thumb-zone dock */
+@media (max-width: 640px) {
+  .workspace {
+    gap: 10px;
+  }
+  .paper-frame {
+    width: min(100%, max(260px, calc(100dvh - 252px)));
+  }
+  .dock {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .dock-group {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .dock-study .template-btn {
+    flex: 1;
+  }
+  .dock-actions .primary-btn {
+    flex: 1.4;
+  }
+  .dock-actions .tool-btn:not(.primary-btn) {
+    flex: 0 0 48px;
+    padding: 0;
+  }
+}
+
+/* Compact landscape mobile */
+@media (max-height: 500px) and (orientation: landscape) {
+  .workspace {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .paper-frame {
+    width: min(100%, calc(100dvh - 36px));
+  }
+  .dock {
+    flex-direction: column;
+    width: auto;
+    gap: 6px;
+  }
+  .dock-group {
+    flex-direction: column;
+  }
+}
+
+/* Popover Sheets (Copybook / Brush / Export) */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(34, 30, 24, 0.34);
+  z-index: 40;
+}
+
+.sheet-backdrop[hidden], .sheet[hidden] { display: none; }
+
+.sheet {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(94vw, 25rem);
+  max-height: 82dvh;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px 18px 20px;
+  box-shadow: 0 18px 42px rgba(32, 26, 18, 0.22);
+  z-index: 50;
+}
+
+@media (min-width: 641px) {
+  .sheet {
+    bottom: auto;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+}
+
+.sheet-head, .dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.sheet-head h2, .dialog-head h2 {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.sheet-close {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field-label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.char-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.char-chip {
+  min-height: 46px;
+  padding: 0;
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.char-chip.active {
+  border-color: var(--accent);
+  background: #f6e8e6;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.inline-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.flex-1 { flex: 1; }
+.full-btn { width: 100%; }
+
+input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.seal-label {
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+.seal-input {
+  max-width: 5.5rem;
+  text-align: center;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  color: var(--accent);
+}
+
+.seg-group {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.seg-btn {
+  min-height: var(--tap-min);
+  padding: 6px 4px;
+  font-size: 0.82rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.seg-btn.active {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+
+.sheet-divider {
+  border-top: 1px solid var(--line);
+  margin-block: 4px;
+}
+
+.brush-preview {
+  width: 100%;
+  height: 72px;
+  display: block;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.ink-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ink-chip {
+  min-height: 46px;
+  padding: 4px;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.ink-chip.active {
+  border: 2px solid var(--accent);
+}
+
+.ink-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: block;
+}
+
+.slider-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.9rem;
+  margin-top: 2px;
+}
+
+.slider-row output {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap-min);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.btn-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Native Help Dialog */
+dialog {
+  color: var(--ink);
+  width: min(92vw, 28rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+  box-shadow: 0 20px 50px rgba(28, 22, 16, 0.25);
+}
+
+dialog::backdrop { background: rgba(34, 30, 24, 0.42); }
+
+.help-top-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lang-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: 14rem;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  background: #ffffff;
+  border: 1px solid var(--line);
+}
+
+.guide-sections p {
+  margin: 0 0 10px;
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+dialog h3 { margin: 12px 0 4px; font-size: 0.98rem; }
+dialog p { margin-top: 4px; font-size: 0.92rem; }
+
+#offline {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  text-align: center;
+  text-decoration: none;
+  background: var(--control);
+  overflow-wrap: anywhere;
+}
+
+#update[hidden] { display: none; }
+#update {
+  max-width: 100%;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: var(--control);
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.92rem; }
+
+/* Version history */
+#versions { margin-block: 14px; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.92rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+#pastVersions a, #allVersions {
+  display: flex; align-items: center; justify-content: center;
+  font: inherit; color: inherit; background: var(--control); text-decoration: none;
+  padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 12px;
+  font-size: 0.9rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+
+footer summary { color: var(--accent); cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Top-Layer Toast with optional Undo action (R098 + R099) */
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.92rem;
+  max-width: min(92vw, 24rem);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+#toast:not(:popover-open):not(.show) { display: none; }
+#toast:popover-open, #toast.show { opacity: 1; pointer-events: auto; }
+
+.toast-undo {
+  min-width: auto;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fffaf5;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.toast-undo[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main class="workspace">
+    <header class="topbar">
+      <div class="title-group">
+        <strong id="appTitle" data-text="appName">Ink Calligraphy</strong>
+        <span class="meta-line" dir="ltr"><small id="version"></small><small class="beta-tag">· Beta</small><small class="author-credit">by TaiOne</small></span>
+      </div>
+      <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.2"/>
+          <path d="M9.4 9.2a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.2-2.6 3.9"/>
+          <circle cx="12" cy="17.2" r="0.6" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+    </header>
+
+    <section class="stage" aria-label="Calligraphy canvas">
+      <div id="paperFrame" class="paper-frame">
+        <canvas id="bgCanvas" aria-hidden="true"></canvas>
+        <canvas id="inkCanvas" role="img" aria-label="Calligraphy rice paper canvas"></canvas>
+      </div>
+    </section>
+
+    <nav class="dock" aria-label="Tools">
+      <div class="dock-group dock-study">
+        <button id="prevChar" type="button" class="tool-btn step-btn" aria-label="Previous character">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>
+        </button>
+        <button id="templateBtn" type="button" class="tool-btn template-btn" aria-haspopup="true" aria-expanded="false" aria-controls="copybookSheet">
+          <span id="templateChar" class="char-glyph" lang="zh-Hant">永</span>
+        </button>
+        <button id="nextChar" type="button" class="tool-btn step-btn" aria-label="Next character">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>
+        </button>
+        <button id="gridBtn" type="button" class="tool-btn" aria-label="Cycle grid">
+          <svg id="gridIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"></svg>
+        </button>
+        <button id="brushBtn" type="button" class="tool-btn brush-btn" aria-haspopup="true" aria-expanded="false" aria-controls="brushSheet" aria-label="Brush settings">
+          <span id="brushSwatch" class="brush-swatch" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div class="dock-group dock-actions">
+        <button id="undoBtn" type="button" class="tool-btn" aria-label="Undo" disabled>
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+        </button>
+        <button id="redoBtn" type="button" class="tool-btn" aria-label="Redo" disabled>
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+        </button>
+        <button id="clearBtn" type="button" class="tool-btn clear-btn" aria-label="Clear paper">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/></svg>
+        </button>
+        <button id="exportBtn" type="button" class="tool-btn primary-btn" aria-haspopup="true" aria-expanded="false" aria-controls="exportSheet">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19h14"/></svg>
+          <span data-text="export">Export</span>
+        </button>
+      </div>
+    </nav>
+  </main>
+
+  <div id="sheetBackdrop" class="sheet-backdrop" hidden></div>
+
+  <section id="copybookSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="copybookTitle" hidden>
+    <div class="sheet-head">
+      <h2 id="copybookTitle" data-text="copybook">Copybook</h2>
+      <button id="copybookClose" type="button" class="icon-btn sheet-close" aria-label="Close">×</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field-label" data-text="classicChars">Practice characters</div>
+      <div id="charPresets" class="char-grid" role="group" aria-label="Practice characters"></div>
+
+      <label class="field-label" for="customCharInput" data-text="customChars">Custom characters (1–4)</label>
+      <div class="inline-row">
+        <input id="customCharInput" type="text" maxlength="4" autocomplete="off" spellcheck="false" placeholder="永水心靜">
+        <button id="applyCustomChar" type="button" class="secondary-btn" data-text="apply">Apply</button>
+      </div>
+
+      <div class="field-label" data-text="traceOpacity">Tracing guide</div>
+      <div id="opacityBtns" class="seg-group" role="group" aria-label="Tracing guide"></div>
+
+      <div class="field-label" data-text="gridStyle">Grid style</div>
+      <div id="gridBtns" class="seg-group" role="group" aria-label="Grid style"></div>
+
+      <div class="sheet-divider"></div>
+      <button id="demoBtn" type="button" class="secondary-btn full-btn" data-text="demoStroke">Play brush demo (永)</button>
+    </div>
+  </section>
+
+  <section id="brushSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="brushTitle" hidden>
+    <div class="sheet-head">
+      <h2 id="brushTitle" data-text="brush">Brush</h2>
+      <button id="brushClose" type="button" class="icon-btn sheet-close" aria-label="Close">×</button>
+    </div>
+    <div class="sheet-body">
+      <canvas id="brushPreview" class="brush-preview" width="320" height="72" aria-hidden="true"></canvas>
+
+      <div class="field-label" data-text="inkTone">Ink tone</div>
+      <div id="inkBtns" class="ink-row" role="group" aria-label="Ink tone"></div>
+
+      <div class="slider-row">
+        <label for="sizeRange" data-text="brushSize">Brush size</label>
+        <output id="sizeVal" for="sizeRange" dir="ltr">24</output>
+      </div>
+      <input id="sizeRange" type="range" min="8" max="52" step="1" value="24">
+
+      <div class="slider-row">
+        <label for="bleedRange" data-text="inkBleed">Ink bleed</label>
+        <output id="bleedVal" for="bleedRange" dir="ltr">45%</output>
+      </div>
+      <input id="bleedRange" type="range" min="0" max="100" step="5" value="45">
+
+      <div class="slider-row">
+        <label for="dryRange" data-text="dryBrush">Flying-white (dry brush)</label>
+        <output id="dryVal" for="dryRange" dir="ltr">55%</output>
+      </div>
+      <input id="dryRange" type="range" min="0" max="100" step="5" value="55">
+    </div>
+  </section>
+
+  <section id="exportSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="exportTitle" hidden>
+    <div class="sheet-head">
+      <h2 id="exportTitle" data-text="exportArtwork">Export artwork</h2>
+      <button id="exportClose" type="button" class="icon-btn sheet-close" aria-label="Close">×</button>
+    </div>
+    <div class="sheet-body">
+      <label class="toggle-row">
+        <input id="exportGrid" type="checkbox">
+        <span data-text="includeGrid">Include practice grid</span>
+      </label>
+      <label class="toggle-row">
+        <input id="exportSeal" type="checkbox" checked>
+        <span data-text="includeSeal">Add vermilion seal</span>
+      </label>
+      <div class="inline-row">
+        <label class="seal-label" for="sealText" data-text="sealChar">Seal character</label>
+        <input id="sealText" type="text" maxlength="2" value="墨" autocomplete="off" spellcheck="false" class="seal-input">
+      </div>
+
+      <div class="btn-stack">
+        <button id="downloadPngBtn" type="button" class="primary-btn full-btn" data-text="savePng">Save rice-paper PNG</button>
+        <button id="shareBtn" type="button" class="secondary-btn full-btn" data-text="shareArtwork">Share artwork</button>
+      </div>
+
+      <div class="sheet-divider"></div>
+      <div class="field-label" data-text="backupTitle">Practice backup (JSON)</div>
+      <div class="inline-row">
+        <button id="exportJsonBtn" type="button" class="secondary-btn flex-1" data-text="backupJson">Export JSON</button>
+        <button id="importJsonBtn" type="button" class="secondary-btn flex-1" data-text="restoreJson">Restore JSON</button>
+      </div>
+      <input id="importJsonFile" type="file" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <div class="help-top-controls">
+      <label class="lang-row">
+        <span data-text="language">Language</span>
+        <select id="language" aria-label="Language"></select>
+      </label>
+      <button id="shareAppBtn" type="button" class="secondary-btn full-btn" data-text="shareApp">Share this app</button>
+    </div>
+
+    <div class="guide-sections">
+      <p data-text="guideBrush"></p>
+      <p data-text="guideCopybook"></p>
+      <p data-text="guideExport"></p>
+      <p data-text="guideShortcuts"></p>
+      <p data-text="guidePrivacy"></p>
+    </div>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ink-calligraphy&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastMsg"></span>
+    <button id="toastUndo" type="button" class="toast-undo" data-text="undo" hidden>Undo</button>
+  </div>
+<script>
+const RELEASE = 'v002';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appName": "Ink Calligraphy",
+    "copybook": "Copybook",
+    "classicChars": "Practice characters",
+    "customChars": "Custom characters (1–4)",
+    "apply": "Apply",
+    "traceOpacity": "Tracing guide",
+    "traceOff": "Off",
+    "traceLight": "Light",
+    "traceMed": "Med",
+    "traceStrong": "Strong",
+    "gridStyle": "Grid style",
+    "gridMi": "Mi",
+    "gridJiu": "9-Cell",
+    "gridTian": "Cross",
+    "gridBlank": "Blank",
+    "demoStroke": "Play brush demo (永)",
+    "brush": "Brush",
+    "inkTone": "Ink tone",
+    "inkBlack": "Rich",
+    "inkSumi": "Sumi",
+    "inkLight": "Wash",
+    "inkVermilion": "Seal",
+    "brushSize": "Brush size",
+    "inkBleed": "Ink bleed",
+    "dryBrush": "Flying-white (dry brush)",
+    "undo": "Undo",
+    "redo": "Redo",
+    "clear": "Clear paper",
+    "export": "Export",
+    "exportArtwork": "Export artwork",
+    "includeGrid": "Include practice grid",
+    "includeSeal": "Add vermilion seal",
+    "sealChar": "Seal character",
+    "savePng": "Save rice-paper PNG",
+    "shareArtwork": "Share artwork",
+    "backupTitle": "Practice backup (JSON)",
+    "backupJson": "Export JSON",
+    "restoreJson": "Restore JSON",
+    "shareApp": "Share this app",
+    "prevChar": "Previous character",
+    "nextChar": "Next character",
+    "cycleGrid": "Cycle grid",
+    "brushSettings": "Brush settings",
+    "canvasLabel": "Calligraphy rice paper canvas",
+    "clearedToast": "Paper cleared",
+    "restoredToast": "Restored from backup",
+    "savedPngToast": "Rice-paper PNG exported",
+    "savedJsonToast": "Backup JSON saved",
+    "invalidJsonToast": "Invalid backup file",
+    "copiedShareToast": "Link and summary copied",
+    "sharedToast": "Shared",
+    "customAppliedToast": "Custom copybook loaded",
+    "nothingToShareToast": "Draw something first",
+    "gridChangedToast": "Grid:",
+    "shareText": "Practiced calligraphy with Ink Calligraphy (by TaiOne) — offline rice paper brush studio.",
+    "guideBrush": "Brush & pressure: Move slowly to pool richer ink and bleed softly into the paper; flick quickly for tapered tips and organic flying-white streaks. Apple Pencil / stylus pressure is blended automatically.",
+    "guideCopybook": "Copybook & grids: Tap the character button to switch classic characters, type 1–4 custom characters, adjust tracing guide opacity, cycle Mi / 9-Cell / Cross / Blank grids, or play the 永 brush demo.",
+    "guideExport": "Export & backup: Save a crisp rice-paper PNG with an optional vermilion seal, share directly, or export/restore your strokes as a local JSON backup.",
+    "guideShortcuts": "Keyboard shortcuts: Ctrl/⌘+Z to Undo, Ctrl/⌘+Shift+Z or Ctrl+Y to Redo, [ and ] to resize the brush, ? for Help, Esc to close panels.",
+    "guidePrivacy": "Privacy: Your strokes, brush settings, and backups stay strictly on this device. No account, no uploads, no ads.",
+    "moreApps": "More apps by TaiOne ↗",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appName": "水墨字帖",
+    "copybook": "字帖與格線",
+    "classicChars": "經典練字",
+    "customChars": "自訂文字（1–4 字）",
+    "apply": "套用",
+    "traceOpacity": "描紅濃度",
+    "traceOff": "關閉",
+    "traceLight": "淡",
+    "traceMed": "中",
+    "traceStrong": "濃",
+    "gridStyle": "紙格樣式",
+    "gridMi": "米字格",
+    "gridJiu": "九宮格",
+    "gridTian": "田字格",
+    "gridBlank": "空白",
+    "demoStroke": "播放示範筆墨（永）",
+    "brush": "毛筆設定",
+    "inkTone": "墨色",
+    "inkBlack": "焦墨",
+    "inkSumi": "濃墨",
+    "inkLight": "淡墨",
+    "inkVermilion": "朱砂",
+    "brushSize": "筆毫粗細",
+    "inkBleed": "暈染滲墨",
+    "dryBrush": "飛白枯筆",
+    "undo": "復原",
+    "redo": "重做",
+    "clear": "清空宣紙",
+    "export": "匯出",
+    "exportArtwork": "匯出宣紙作品",
+    "includeGrid": "保留練習格線",
+    "includeSeal": "加上朱砂落款章",
+    "sealChar": "印章文字",
+    "savePng": "匯出宣紙 PNG",
+    "shareArtwork": "分享作品",
+    "backupTitle": "練習備份（JSON）",
+    "backupJson": "匯出 JSON",
+    "restoreJson": "還原 JSON",
+    "shareApp": "分享這個工具",
+    "prevChar": "上一個字",
+    "nextChar": "下一個字",
+    "cycleGrid": "切換紙格",
+    "brushSettings": "毛筆與墨色",
+    "canvasLabel": "毛筆書法宣紙畫布",
+    "clearedToast": "已清空宣紙",
+    "restoredToast": "已從備份還原",
+    "savedPngToast": "已匯出宣紙 PNG",
+    "savedJsonToast": "已匯出 JSON 備份",
+    "invalidJsonToast": "備份檔格式不正確",
+    "copiedShareToast": "已複製摘要與連結",
+    "sharedToast": "已分享",
+    "customAppliedToast": "已套用自訂字帖",
+    "nothingToShareToast": "請先寫幾筆再分享",
+    "gridChangedToast": "紙格：",
+    "shareText": "使用「水墨字帖 Ink Calligraphy」（by TaiOne）練習毛筆書法與水墨字帖。",
+    "guideBrush": "筆速壓感與飛白：慢寫頓筆自然蓄墨暈染，快撇疾掃自動出鋒與呈現飛白枯筆。支援 Apple Pencil／觸控筆硬體壓感。",
+    "guideCopybook": "字帖與紙格：點下方文字鈕切換經典字帖、輸入 1–4 個自訂文字、調整描紅濃度、切換米字格／九宮格／田字格／空白，並可一鍵播放「永」字示範筆墨。",
+    "guideExport": "匯出與備份：可輸出高解析宣紙 PNG（含可選朱砂閒章），直接分享，或以 JSON 備份／還原練習筆跡。",
+    "guideShortcuts": "鍵盤快捷鍵：Ctrl/⌘+Z 復原、Ctrl/⌘+Shift+Z 或 Ctrl+Y 重做、[ 與 ] 調整筆粗、? 開啟說明、Esc 關閉面板。",
+    "guidePrivacy": "隱私保證：所有筆跡、偏好與備份皆只保存於本機，免登入、不上傳、零廣告。",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appName": "水墨字帖",
+    "copybook": "字帖与格线",
+    "classicChars": "经典练字",
+    "customChars": "自定义文字（1–4 字）",
+    "apply": "应用",
+    "traceOpacity": "描红浓度",
+    "traceOff": "关闭",
+    "traceLight": "淡",
+    "traceMed": "中",
+    "traceStrong": "浓",
+    "gridStyle": "纸格样式",
+    "gridMi": "米字格",
+    "gridJiu": "九宫格",
+    "gridTian": "田字格",
+    "gridBlank": "空白",
+    "demoStroke": "播放示范笔墨（永）",
+    "brush": "毛笔设置",
+    "inkTone": "墨色",
+    "inkBlack": "焦墨",
+    "inkSumi": "浓墨",
+    "inkLight": "淡墨",
+    "inkVermilion": "朱砂",
+    "brushSize": "笔毫粗细",
+    "inkBleed": "晕染渗墨",
+    "dryBrush": "飞白枯笔",
+    "undo": "撤销",
+    "redo": "重做",
+    "clear": "清空宣纸",
+    "export": "导出",
+    "exportArtwork": "导出宣纸作品",
+    "includeGrid": "保留练习格线",
+    "includeSeal": "加上朱砂印章",
+    "sealChar": "印章文字",
+    "savePng": "导出宣纸 PNG",
+    "shareArtwork": "分享作品",
+    "backupTitle": "练习备份（JSON）",
+    "backupJson": "导出 JSON",
+    "restoreJson": "恢复 JSON",
+    "shareApp": "分享此工具",
+    "prevChar": "上一个字",
+    "nextChar": "下一个字",
+    "cycleGrid": "切换纸格",
+    "brushSettings": "毛笔与墨色",
+    "canvasLabel": "毛笔书法宣纸画布",
+    "clearedToast": "已清空宣纸",
+    "restoredToast": "已从备份恢复",
+    "savedPngToast": "已导出宣纸 PNG",
+    "savedJsonToast": "已导出 JSON 备份",
+    "invalidJsonToast": "备份文件格式不正确",
+    "copiedShareToast": "已复制摘要与链接",
+    "sharedToast": "已分享",
+    "customAppliedToast": "已应用自定义字帖",
+    "nothingToShareToast": "请先书写后再分享",
+    "gridChangedToast": "纸格：",
+    "shareText": "使用“水墨字帖”（by TaiOne）练习毛笔书法与水墨字帖。",
+    "guideBrush": "笔速压感与飞白：慢写顿笔自然蓄墨晕染，快撇疾扫自动出锋并呈现飞白枯笔。",
+    "guideCopybook": "字帖与纸格：点下方文字钮切换经典字帖、输入 1–4 个自定义文字、调整描红浓度、切换米字格／九宫格／田字格／空白。",
+    "guideExport": "导出与备份：输出高分辨率宣纸 PNG（可选朱砂印章），直接分享，或导出／恢复 JSON 备份。",
+    "guideShortcuts": "快捷键：Ctrl/⌘+Z 撤销、Ctrl/⌘+Shift+Z 重做、[ 与 ] 调整笔粗、? 打开帮助、Esc 关闭面板。",
+    "guidePrivacy": "隐私保护：所有笔迹和设置仅保存在本地，免登录、无上传、无广告。",
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。"
+  },
+  "ja": {
+    "name": "日本語",
+    "appName": "毛筆書道",
+    "copybook": "手本と罫線",
+    "classicChars": "練習文字",
+    "customChars": "自由入力（1–4文字）",
+    "apply": "適用",
+    "traceOpacity": "なぞり濃度",
+    "traceOff": "なし",
+    "traceLight": "薄",
+    "traceMed": "中",
+    "traceStrong": "濃",
+    "gridStyle": "罫線",
+    "gridMi": "米字",
+    "gridJiu": "九宮",
+    "gridTian": "田字",
+    "gridBlank": "白紙",
+    "demoStroke": "筆運デモを再生（永）",
+    "brush": "筆設定",
+    "inkTone": "墨色",
+    "inkBlack": "濃黒",
+    "inkSumi": "墨",
+    "inkLight": "淡墨",
+    "inkVermilion": "朱墨",
+    "brushSize": "筆の太さ",
+    "inkBleed": "にじみ",
+    "dryBrush": "かすれ（飛白）",
+    "undo": "戻す",
+    "redo": "やり直す",
+    "clear": "白紙に戻す",
+    "export": "保存",
+    "exportArtwork": "作品を書き出す",
+    "includeGrid": "罫線を含める",
+    "includeSeal": "落款印を押す",
+    "sealChar": "印の文字",
+    "savePng": "和紙 PNG を保存",
+    "shareArtwork": "作品を共有",
+    "backupTitle": "バックアップ（JSON）",
+    "backupJson": "JSON 出力",
+    "restoreJson": "JSON 復元",
+    "shareApp": "このツールを共有",
+    "prevChar": "前の文字",
+    "nextChar": "次の文字",
+    "cycleGrid": "罫線切替",
+    "brushSettings": "筆と墨",
+    "canvasLabel": "書道キャンバス",
+    "clearedToast": "紙を消去しました",
+    "restoredToast": "バックアップを復元しました",
+    "savedPngToast": "PNG を保存しました",
+    "savedJsonToast": "JSON を保存しました",
+    "invalidJsonToast": "無効なバックアップファイルです",
+    "copiedShareToast": "リンクと概要をコピーしました",
+    "sharedToast": "共有しました",
+    "customAppliedToast": "手本を適用しました",
+    "nothingToShareToast": "先に書いてください",
+    "gridChangedToast": "罫線：",
+    "shareText": "「毛筆書道」（by TaiOne）で書道を練習しました。",
+    "guideBrush": "筆速とにじみ：ゆっくり書くと墨がたまりにじみ、速く払うとかすれと尖りが表現されます。",
+    "guideCopybook": "手本と罫線：下の文字ボタンで定番漢字や 1–4 文字の自由入力、なぞり濃度、罫線種類を切り替えられます。",
+    "guideExport": "書き出し：落款印つきの PNG 保存や JSON バックアップに対応しています。",
+    "guideShortcuts": "ショートカット：Ctrl/⌘+Z 戻す、Ctrl/⌘+Shift+Z やり直す、[ ] 太さ、? ヘルプ、Esc 閉じる。",
+    "guidePrivacy": "プライバシー：データは端末内のみに保存され、外部送信や広告はありません。",
+    "moreApps": "TaiOne のほかのアプリを見る ↗",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。"
+  },
+  "ko": {
+    "name": "한국어",
+    "appName": "붓글씨 서예",
+    "copybook": "교본 및 격자",
+    "classicChars": "연습 글자",
+    "customChars": "직접 입력 (1–4자)",
+    "apply": "적용",
+    "traceOpacity": "따라쓰기 농도",
+    "traceOff": "끄기",
+    "traceLight": "연함",
+    "traceMed": "중간",
+    "traceStrong": "진함",
+    "gridStyle": "격자 스타일",
+    "gridMi": "미자격",
+    "gridJiu": "구궁격",
+    "gridTian": "전자격",
+    "gridBlank": "빈 종이",
+    "demoStroke": "붓 시범 보기 (永)",
+    "brush": "붓 설정",
+    "inkTone": "먹색",
+    "inkBlack": "짙은 먹",
+    "inkSumi": "먹",
+    "inkLight": "담묵",
+    "inkVermilion": "주사",
+    "brushSize": "붓 굵기",
+    "inkBleed": "번짐",
+    "dryBrush": "비백(갈필)",
+    "undo": "되돌리기",
+    "redo": "다시 실행",
+    "clear": "종이 비우기",
+    "export": "내보내기",
+    "exportArtwork": "작품 내보내기",
+    "includeGrid": "격자 포함",
+    "includeSeal": "낙관 도장 추가",
+    "sealChar": "도장 글자",
+    "savePng": "한지 PNG 저장",
+    "shareArtwork": "작품 공유",
+    "backupTitle": "연습 백업 (JSON)",
+    "backupJson": "JSON 내보내기",
+    "restoreJson": "JSON 복원",
+    "shareApp": "이 앱 공유",
+    "prevChar": "이전 글자",
+    "nextChar": "다음 글자",
+    "cycleGrid": "격자 전환",
+    "brushSettings": "붓 설정",
+    "canvasLabel": "붓글씨 화선지 캔버스",
+    "clearedToast": "종이를 비웠습니다",
+    "restoredToast": "백업을 복원했습니다",
+    "savedPngToast": "PNG를 저장했습니다",
+    "savedJsonToast": "JSON 백업을 저장했습니다",
+    "invalidJsonToast": "올바르지 않은 백업 파일입니다",
+    "copiedShareToast": "요약과 링크가 복사되었습니다",
+    "sharedToast": "공유됨",
+    "customAppliedToast": "직접 입력 교본을 적용했습니다",
+    "nothingToShareToast": "먼저 글씨를 써 주세요",
+    "gridChangedToast": "격자:",
+    "shareText": "붓글씨 서예(by TaiOne)로 오프라인 서예 연습을 했습니다.",
+    "guideBrush": "필압과 비백: 천천히 쓰면 먹이 고이고 번지며, 빠르게 획을 그으면 비백과 끝맺음이 살아납니다.",
+    "guideCopybook": "교본과 격자: 아래 글자 버튼으로 기본 한자나 1–4자 직접 입력, 따라쓰기 농도, 격자를 조절할 수 있습니다.",
+    "guideExport": "내보내기: 낙관 포함 PNG 저장 및 JSON 백업/복원을 지원합니다.",
+    "guideShortcuts": "단축키: Ctrl/⌘+Z 되돌리기, Ctrl/⌘+Shift+Z 다시 실행, [ ] 붓 크기, ? 도움말, Esc 닫기.",
+    "guidePrivacy": "개인정보: 모든 데이터는 기기 내부에만 저장되며 업로드나 광고가 없습니다.",
+    "moreApps": "TaiOne의 다른 앱 보기 ↗",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요."
+  },
+  "es": {
+    "name": "Español",
+    "appName": "Caligrafía con pincel",
+    "copybook": "Modelo",
+    "classicChars": "Caracteres",
+    "customChars": "Texto propio (1–4)",
+    "apply": "Aplicar",
+    "traceOpacity": "Guía",
+    "traceOff": "No",
+    "traceLight": "Suave",
+    "traceMed": "Media",
+    "traceStrong": "Fuerte",
+    "gridStyle": "Cuadrícula",
+    "gridMi": "Mi",
+    "gridJiu": "9 celdas",
+    "gridTian": "Cruz",
+    "gridBlank": "Lisa",
+    "demoStroke": "Ver demo (永)",
+    "brush": "Pincel",
+    "inkTone": "Tinta",
+    "inkBlack": "Negra",
+    "inkSumi": "Sumi",
+    "inkLight": "Aguada",
+    "inkVermilion": "Sello",
+    "brushSize": "Grosor",
+    "inkBleed": "Absorción",
+    "dryBrush": "Pincel seco",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "clear": "Limpiar",
+    "export": "Exportar",
+    "exportArtwork": "Exportar obra",
+    "includeGrid": "Incluir cuadrícula",
+    "includeSeal": "Añadir sello rojo",
+    "sealChar": "Sello",
+    "savePng": "Guardar PNG",
+    "shareArtwork": "Compartir obra",
+    "backupTitle": "Copia (JSON)",
+    "backupJson": "Exportar JSON",
+    "restoreJson": "Restaurar JSON",
+    "shareApp": "Compartir app",
+    "prevChar": "Anterior",
+    "nextChar": "Siguiente",
+    "cycleGrid": "Cambiar guía",
+    "brushSettings": "Ajustes de pincel",
+    "canvasLabel": "Lienzo de papel de arroz",
+    "clearedToast": "Papel limpiado",
+    "restoredToast": "Copia restaurada",
+    "savedPngToast": "PNG exportado",
+    "savedJsonToast": "JSON guardado",
+    "invalidJsonToast": "Archivo no válido",
+    "copiedShareToast": "Resumen copiado",
+    "sharedToast": "Compartido",
+    "customAppliedToast": "Modelo aplicado",
+    "nothingToShareToast": "Dibuja algo primero",
+    "gridChangedToast": "Guía:",
+    "shareText": "Caligrafía creada con Caligrafía con pincel (by TaiOne).",
+    "guideBrush": "Pincel: mueve despacio para más tinta y absorción; traza rápido para puntas finas y pincel seco.",
+    "guideCopybook": "Modelos: elige caracteres clásicos, escribe 1–4 propios y ajusta la opacidad de la guía.",
+    "guideExport": "Exportar: guarda en PNG con sello opcional o haz copia de seguridad en JSON.",
+    "guideShortcuts": "Atajos: Ctrl/⌘+Z deshacer, Ctrl/⌘+Shift+Z rehacer, [ ] grosor, ? ayuda, Esc cerrar.",
+    "guidePrivacy": "Privacidad: todo se guarda solo en tu dispositivo, sin anuncios ni cuentas.",
+    "moreApps": "Más apps de TaiOne ↗",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo."
+  },
+  "pt": {
+    "name": "Português",
+    "appName": "Caligrafia a pincel",
+    "copybook": "Modelo",
+    "classicChars": "Caracteres",
+    "customChars": "Texto próprio (1–4)",
+    "apply": "Aplicar",
+    "traceOpacity": "Guia",
+    "traceOff": "Não",
+    "traceLight": "Leve",
+    "traceMed": "Média",
+    "traceStrong": "Forte",
+    "gridStyle": "Grade",
+    "gridMi": "Mi",
+    "gridJiu": "9 áreas",
+    "gridTian": "Cruz",
+    "gridBlank": "Livre",
+    "demoStroke": "Ver demo (永)",
+    "brush": "Pincel",
+    "inkTone": "Tinta",
+    "inkBlack": "Preta",
+    "inkSumi": "Sumi",
+    "inkLight": "Aguada",
+    "inkVermilion": "Selo",
+    "brushSize": "Espessura",
+    "inkBleed": "Absorção",
+    "dryBrush": "Pincel seco",
+    "undo": "Desfazer",
+    "redo": "Refazer",
+    "clear": "Limpar",
+    "export": "Exportar",
+    "exportArtwork": "Exportar obra",
+    "includeGrid": "Incluir grade",
+    "includeSeal": "Adicionar selo",
+    "sealChar": "Caractere do selo",
+    "savePng": "Salvar PNG",
+    "shareArtwork": "Compartilhar",
+    "backupTitle": "Backup (JSON)",
+    "backupJson": "Exportar JSON",
+    "restoreJson": "Restaurar JSON",
+    "shareApp": "Compartilhar app",
+    "prevChar": "Anterior",
+    "nextChar": "Próximo",
+    "cycleGrid": "Trocar grade",
+    "brushSettings": "Pincel e tinta",
+    "canvasLabel": "Tela de papel de arroz",
+    "clearedToast": "Papel limpo",
+    "restoredToast": "Backup restaurado",
+    "savedPngToast": "PNG salvo",
+    "savedJsonToast": "JSON salvo",
+    "invalidJsonToast": "Arquivo inválido",
+    "copiedShareToast": "Resumo copiado",
+    "sharedToast": "Compartilhado",
+    "customAppliedToast": "Modelo aplicado",
+    "nothingToShareToast": "Escreva algo primeiro",
+    "gridChangedToast": "Grade:",
+    "shareText": "Prática feita no Caligrafia a pincel (by TaiOne).",
+    "guideBrush": "Pincel: movimentos lentos absorvem mais tinta; rápidos criam ponta fina e efeito seco.",
+    "guideCopybook": "Modelos: escolha caracteres clássicos ou digite 1–4 personalizados e ajuste a guia.",
+    "guideExport": "Exportar: gere PNG com selo opcional ou faça backup em JSON.",
+    "guideShortcuts": "Atalhos: Ctrl/⌘+Z desfazer, Ctrl/⌘+Shift+Z refazer, [ ] tamanho, ? ajuda, Esc fechar.",
+    "guidePrivacy": "Privacidade: tudo fica neste dispositivo, sem login ou anúncios.",
+    "moreApps": "Mais apps de TaiOne ↗",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente."
+  },
+  "fr": {
+    "name": "Français",
+    "appName": "Calligraphie au pinceau",
+    "copybook": "Modèle",
+    "classicChars": "Caractères",
+    "customChars": "Texte libre (1–4)",
+    "apply": "Appliquer",
+    "traceOpacity": "Calque",
+    "traceOff": "Non",
+    "traceLight": "Clair",
+    "traceMed": "Moyen",
+    "traceStrong": "Fort",
+    "gridStyle": "Grille",
+    "gridMi": "Mi",
+    "gridJiu": "9 cases",
+    "gridTian": "Croix",
+    "gridBlank": "Vide",
+    "demoStroke": "Démo (永)",
+    "brush": "Pinceau",
+    "inkTone": "Encre",
+    "inkBlack": "Noire",
+    "inkSumi": "Sumi",
+    "inkLight": "Lavis",
+    "inkVermilion": "Sceau",
+    "brushSize": "Taille",
+    "inkBleed": "Diffusion",
+    "dryBrush": "Pinceau sec",
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "clear": "Effacer",
+    "export": "Exporter",
+    "exportArtwork": "Exporter l’œuvre",
+    "includeGrid": "Inclure la grille",
+    "includeSeal": "Ajouter le sceau",
+    "sealChar": "Sceau",
+    "savePng": "Enregistrer PNG",
+    "shareArtwork": "Partager",
+    "backupTitle": "Sauvegarde (JSON)",
+    "backupJson": "Exporter JSON",
+    "restoreJson": "Restaurer JSON",
+    "shareApp": "Partager l’app",
+    "prevChar": "Précédent",
+    "nextChar": "Suivant",
+    "cycleGrid": "Changer grille",
+    "brushSettings": "Réglages pinceau",
+    "canvasLabel": "Papier de riz",
+    "clearedToast": "Papier effacé",
+    "restoredToast": "Sauvegarde restaurée",
+    "savedPngToast": "PNG exporté",
+    "savedJsonToast": "JSON enregistré",
+    "invalidJsonToast": "Fichier invalide",
+    "copiedShareToast": "Résumé copié",
+    "sharedToast": "Partagé",
+    "customAppliedToast": "Modèle appliqué",
+    "nothingToShareToast": "Tracez un trait d’abord",
+    "gridChangedToast": "Grille :",
+    "shareText": "Calligraphie réalisée avec Calligraphie au pinceau (by TaiOne).",
+    "guideBrush": "Pinceau : lent pour diffuser l’encre, rapide pour affiner le trait et créer un effet sec.",
+    "guideCopybook": "Modèles : parcourez les caractères classiques ou saisissez 1–4 caractères libres.",
+    "guideExport": "Export : PNG haute netteté avec sceau optionnel et sauvegarde JSON locale.",
+    "guideShortcuts": "Raccourcis : Ctrl/⌘+Z annuler, Ctrl/⌘+Shift+Z rétablir, [ ] taille, ? aide, Échap fermer.",
+    "guidePrivacy": "Confidentialité : tout reste sur votre appareil, sans compte ni publicité.",
+    "moreApps": "Autres apps de TaiOne ↗",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez."
+  },
+  "de": {
+    "name": "Deutsch",
+    "appName": "Pinselkalligrafie",
+    "copybook": "Vorlage",
+    "classicChars": "Übungszeichen",
+    "customChars": "Eigener Text (1–4)",
+    "apply": "Anwenden",
+    "traceOpacity": "Pausebene",
+    "traceOff": "Aus",
+    "traceLight": "Zart",
+    "traceMed": "Mittel",
+    "traceStrong": "Stark",
+    "gridStyle": "Raster",
+    "gridMi": "Mi",
+    "gridJiu": "9-Feld",
+    "gridTian": "Kreuz",
+    "gridBlank": "Leer",
+    "demoStroke": "Demo abspielen (永)",
+    "brush": "Pinsel",
+    "inkTone": "Tusche",
+    "inkBlack": "Schwarz",
+    "inkSumi": "Sumi",
+    "inkLight": "Grau",
+    "inkVermilion": "Siegel",
+    "brushSize": "Pinselgröße",
+    "inkBleed": "Verlaufen",
+    "dryBrush": "Trockenstrich",
+    "undo": "Zurück",
+    "redo": "Vor",
+    "clear": "Löschen",
+    "export": "Export",
+    "exportArtwork": "Werk exportieren",
+    "includeGrid": "Raster einbeziehen",
+    "includeSeal": "Siegel stempeln",
+    "sealChar": "Siegelzeichen",
+    "savePng": "Reispapier-PNG speichern",
+    "shareArtwork": "Werk teilen",
+    "backupTitle": "Sicherung (JSON)",
+    "backupJson": "JSON exportieren",
+    "restoreJson": "JSON laden",
+    "shareApp": "App teilen",
+    "prevChar": "Vorheriges",
+    "nextChar": "Nächstes",
+    "cycleGrid": "Raster wechseln",
+    "brushSettings": "Pinseleinstellungen",
+    "canvasLabel": "Kalligrafie-Reispapier",
+    "clearedToast": "Papier geleert",
+    "restoredToast": "Sicherung geladen",
+    "savedPngToast": "PNG gespeichert",
+    "savedJsonToast": "JSON gespeichert",
+    "invalidJsonToast": "Ungültige Datei",
+    "copiedShareToast": "Zusammenfassung kopiert",
+    "sharedToast": "Geteilt",
+    "customAppliedToast": "Vorlage übernommen",
+    "nothingToShareToast": "Bitte zuerst zeichnen",
+    "gridChangedToast": "Raster:",
+    "shareText": "Übung mit Pinselkalligrafie (by TaiOne).",
+    "guideBrush": "Pinsel: Langsam für satten Tuschefluss, schnell für feine Spitzen und Trockenstrich.",
+    "guideCopybook": "Vorlagen: Klassische Zeichen wählen oder 1–4 eigene Zeichen eingeben.",
+    "guideExport": "Export: Reispapier-PNG mit optionalem Siegel sowie lokale JSON-Sicherung.",
+    "guideShortcuts": "Tasten: Strg/⌘+Z Rückgängig, Strg/⌘+Umschalt+Z Vor, [ ] Größe, ? Hilfe, Esc Schließen.",
+    "guidePrivacy": "Datenschutz: Alles bleibt lokal auf diesem Gerät, ohne Werbung.",
+    "moreApps": "Weitere Apps von TaiOne ↗",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut."
+  },
+  "it": {
+    "name": "Italiano",
+    "appName": "Calligrafia a pennello",
+    "copybook": "Modello",
+    "classicChars": "Caratteri",
+    "customChars": "Testo (1–4)",
+    "apply": "Applica",
+    "traceOpacity": "Guida",
+    "traceOff": "No",
+    "traceLight": "Lieve",
+    "traceMed": "Media",
+    "traceStrong": "Forte",
+    "gridStyle": "Griglia",
+    "gridMi": "Mi",
+    "gridJiu": "9 celle",
+    "gridTian": "Croce",
+    "gridBlank": "Vuota",
+    "demoStroke": "Demo (永)",
+    "brush": "Pennello",
+    "inkTone": "Inchiostro",
+    "inkBlack": "Nero",
+    "inkSumi": "Sumi",
+    "inkLight": "Chiaro",
+    "inkVermilion": "Sigillo",
+    "brushSize": "Dimensione",
+    "inkBleed": "Diffusione",
+    "dryBrush": "Pennello secco",
+    "undo": "Annulla",
+    "redo": "Ripeti",
+    "clear": "Pulisci",
+    "export": "Esporta",
+    "exportArtwork": "Esporta opera",
+    "includeGrid": "Includi griglia",
+    "includeSeal": "Aggiungi sigillo",
+    "sealChar": "Carattere",
+    "savePng": "Salva PNG",
+    "shareArtwork": "Condividi",
+    "backupTitle": "Backup (JSON)",
+    "backupJson": "Esporta JSON",
+    "restoreJson": "Ripristina JSON",
+    "shareApp": "Condividi app",
+    "prevChar": "Precedente",
+    "nextChar": "Successivo",
+    "cycleGrid": "Cambia griglia",
+    "brushSettings": "Pennello",
+    "canvasLabel": "Carta di riso",
+    "clearedToast": "Foglio pulito",
+    "restoredToast": "Backup ripristinato",
+    "savedPngToast": "PNG salvato",
+    "savedJsonToast": "JSON salvato",
+    "invalidJsonToast": "File non valido",
+    "copiedShareToast": "Riepilogo copiato",
+    "sharedToast": "Condiviso",
+    "customAppliedToast": "Modello applicato",
+    "nothingToShareToast": "Traccia un segno prima",
+    "gridChangedToast": "Griglia:",
+    "shareText": "Pratica con Calligrafia a pennello (by TaiOne).",
+    "guideBrush": "Pennello: lento per più inchiostro, veloce per tratti sottili ed effetto secco.",
+    "guideCopybook": "Modelli: scegli caratteri classici o 1–4 personalizzati.",
+    "guideExport": "Esporta: PNG con sigillo opzionale o backup JSON.",
+    "guideShortcuts": "Scorciatoie: Ctrl/⌘+Z annulla, Ctrl/⌘+Shift+Z ripeti, [ ] misura, ? guida, Esc chiudi.",
+    "guidePrivacy": "Privacy: tutto rimane in locale, senza pubblicità.",
+    "moreApps": "Altre app di TaiOne ↗",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova."
+  },
+  "ru": {
+    "name": "Русский",
+    "appName": "Каллиграфия кистью",
+    "copybook": "Пропись",
+    "classicChars": "Иероглифы",
+    "customChars": "Свой текст (1–4)",
+    "apply": "Готово",
+    "traceOpacity": "Трафарет",
+    "traceOff": "Нет",
+    "traceLight": "Светлый",
+    "traceMed": "Средний",
+    "traceStrong": "Яркий",
+    "gridStyle": "Сетка",
+    "gridMi": "Ми",
+    "gridJiu": "9 ячеек",
+    "gridTian": "Крест",
+    "gridBlank": "Чисто",
+    "demoStroke": "Демо (永)",
+    "brush": "Кисть",
+    "inkTone": "Тушь",
+    "inkBlack": "Чёрная",
+    "inkSumi": "Суми",
+    "inkLight": "Размытая",
+    "inkVermilion": "Печать",
+    "brushSize": "Толщина",
+    "inkBleed": "Растекание",
+    "dryBrush": "Сухая кисть",
+    "undo": "Назад",
+    "redo": "Вперёд",
+    "clear": "Очистить",
+    "export": "Экспорт",
+    "exportArtwork": "Экспорт работы",
+    "includeGrid": "Включить сетку",
+    "includeSeal": "Добавить печать",
+    "sealChar": "Знак печати",
+    "savePng": "Сохранить PNG",
+    "shareArtwork": "Поделиться",
+    "backupTitle": "Копия (JSON)",
+    "backupJson": "Экспорт JSON",
+    "restoreJson": "Импорт JSON",
+    "shareApp": "Поделиться приложением",
+    "prevChar": "Назад",
+    "nextChar": "Далее",
+    "cycleGrid": "Сменить сетку",
+    "brushSettings": "Настройки кисти",
+    "canvasLabel": "Рисовая бумага",
+    "clearedToast": "Лист очищен",
+    "restoredToast": "Копия восстановлена",
+    "savedPngToast": "PNG сохранён",
+    "savedJsonToast": "JSON сохранён",
+    "invalidJsonToast": "Неверный файл",
+    "copiedShareToast": "Скопировано",
+    "sharedToast": "Отправлено",
+    "customAppliedToast": "Пропись обновлена",
+    "nothingToShareToast": "Сначала нарисуйте штрих",
+    "gridChangedToast": "Сетка:",
+    "shareText": "Практика в «Каллиграфия кистью» (by TaiOne).",
+    "guideBrush": "Кисть: медленно — больше туши и растекание; быстро — острый кончик и сухая кисть.",
+    "guideCopybook": "Пропись: классические иероглифы или 1–4 своих символа.",
+    "guideExport": "Экспорт: PNG с печатью и резервная копия JSON.",
+    "guideShortcuts": "Клавиши: Ctrl/⌘+Z назад, Ctrl/⌘+Shift+Z вперёд, [ ] толщина, ? справка, Esc закрыть.",
+    "guidePrivacy": "Приватность: всё хранится локально, без рекламы.",
+    "moreApps": "Другие приложения TaiOne ↗",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку."
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appName": "Fırça Kaligrafisi",
+    "copybook": "Şablon",
+    "classicChars": "Karakterler",
+    "customChars": "Özel metin (1–4)",
+    "apply": "Uygula",
+    "traceOpacity": "Kılavuz",
+    "traceOff": "Kapalı",
+    "traceLight": "Hafif",
+    "traceMed": "Orta",
+    "traceStrong": "Koyu",
+    "gridStyle": "Izgara",
+    "gridMi": "Mi",
+    "gridJiu": "9 Kare",
+    "gridTian": "Artı",
+    "gridBlank": "Boş",
+    "demoStroke": "Demo oynat (永)",
+    "brush": "Fırça",
+    "inkTone": "Mürekkep",
+    "inkBlack": "Koyu",
+    "inkSumi": "Sumi",
+    "inkLight": "Açık",
+    "inkVermilion": "Mühür",
+    "brushSize": "Kalınlık",
+    "inkBleed": "Dağılma",
+    "dryBrush": "Kuru fırça",
+    "undo": "Geri al",
+    "redo": "İleri al",
+    "clear": "Temizle",
+    "export": "Dışa aktar",
+    "exportArtwork": "Çalışmayı aktar",
+    "includeGrid": "Izgarayı ekle",
+    "includeSeal": "Kırmızı mühür ekle",
+    "sealChar": "Mühür",
+    "savePng": "PNG kaydet",
+    "shareArtwork": "Paylaş",
+    "backupTitle": "Yedek (JSON)",
+    "backupJson": "JSON dışa aktar",
+    "restoreJson": "JSON geri yükle",
+    "shareApp": "Uygulamayı paylaş",
+    "prevChar": "Önceki",
+    "nextChar": "Sonraki",
+    "cycleGrid": "Izgara değiştir",
+    "brushSettings": "Fırça ayarları",
+    "canvasLabel": "Pirinç kâğıdı tuvali",
+    "clearedToast": "Temizlendi",
+    "restoredToast": "Yedek yüklendi",
+    "savedPngToast": "PNG kaydedildi",
+    "savedJsonToast": "JSON kaydedildi",
+    "invalidJsonToast": "Geçersiz dosya",
+    "copiedShareToast": "Özet kopyalandı",
+    "sharedToast": "Paylaşıldı",
+    "customAppliedToast": "Şablon yüklendi",
+    "nothingToShareToast": "Önce bir çizgi çizin",
+    "gridChangedToast": "Izgara:",
+    "shareText": "Fırça Kaligrafisi (by TaiOne) ile pratik yapıldı.",
+    "guideBrush": "Fırça: yavaş yazımda mürekkep yayılır; hızlı vuruşta kuru fırça izi oluşur.",
+    "guideCopybook": "Şablonlar: klasik karakterleri seçin veya 1–4 karakter yazın.",
+    "guideExport": "Dışa aktarma: mühürlü PNG veya JSON yedek.",
+    "guideShortcuts": "Kısayollar: Ctrl/⌘+Z geri al, [ ] kalınlık, ? yardım, Esc kapat.",
+    "guidePrivacy": "Gizlilik: tüm veriler yalnızca cihazınızda kalır.",
+    "moreApps": "TaiOne’ın diğer uygulamaları ↗",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin."
+  },
+  "ar": {
+    "name": "العربية",
+    "appName": "خط بالفرشاة",
+    "copybook": "النموذج",
+    "classicChars": "أحرف التدريب",
+    "customChars": "نص مخصّص (1–4)",
+    "apply": "تطبيق",
+    "traceOpacity": "الشفافية",
+    "traceOff": "إيقاف",
+    "traceLight": "خفيف",
+    "traceMed": "متوسط",
+    "traceStrong": "واضح",
+    "gridStyle": "الشبكة",
+    "gridMi": "مي",
+    "gridJiu": "9 خانات",
+    "gridTian": "صليب",
+    "gridBlank": "فارغ",
+    "demoStroke": "عرض توضيحي (永)",
+    "brush": "الفرشاة",
+    "inkTone": "الحبر",
+    "inkBlack": "داكن",
+    "inkSumi": "سومي",
+    "inkLight": "خفيف",
+    "inkVermilion": "ختم",
+    "brushSize": "السُمك",
+    "inkBleed": "الانتشار",
+    "dryBrush": "فرشاة جافة",
+    "undo": "تراجع",
+    "redo": "إعادة",
+    "clear": "مسح",
+    "export": "تصدير",
+    "exportArtwork": "تصدير العمل",
+    "includeGrid": "تضمين الشبكة",
+    "includeSeal": "إضافة ختم أحمر",
+    "sealChar": "حرف الختم",
+    "savePng": "حفظ PNG",
+    "shareArtwork": "مشاركة",
+    "backupTitle": "نسخة احتياطية (JSON)",
+    "backupJson": "تصدير JSON",
+    "restoreJson": "استعادة JSON",
+    "shareApp": "مشاركة التطبيق",
+    "prevChar": "السابق",
+    "nextChar": "التالي",
+    "cycleGrid": "تغيير الشبكة",
+    "brushSettings": "إعدادات الفرشاة",
+    "canvasLabel": "لوحة ورق الأرز للخط",
+    "clearedToast": "تم مسح الورقة",
+    "restoredToast": "تمت الاستعادة",
+    "savedPngToast": "تم حفظ PNG",
+    "savedJsonToast": "تم حفظ JSON",
+    "invalidJsonToast": "ملف غير صالح",
+    "copiedShareToast": "تم النسخ",
+    "sharedToast": "تمت المشاركة",
+    "customAppliedToast": "تم تطبيق النموذج",
+    "nothingToShareToast": "ارسم خطًا أولًا",
+    "gridChangedToast": "الشبكة:",
+    "shareText": "تمرين باستخدام خط بالفرشاة (by TaiOne).",
+    "guideBrush": "الفرشاة: البطء يجمع الحبر، والسرعة تصنع طرفًا حادًا وملمسًا جافًا.",
+    "guideCopybook": "النماذج: اختر من الأحرف الكلاسيكية أو أدخل 1–4 أحرف مخصصة.",
+    "guideExport": "التصدير: احفظ بصيغة PNG مع ختم اختياري أو نسخة JSON.",
+    "guideShortcuts": "الاختصارات: Ctrl/⌘+Z تراجع، [ ] الحجم، ? مساعدة، Esc إغلاق.",
+    "guidePrivacy": "الخصوصية: تبقى جميع بياناتك على جهازك فقط.",
+    "moreApps": "تطبيقات TaiOne الأخرى ↗",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا."
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appName": "ब्रश सुलेख",
+    "copybook": "अभ्यास पत्र",
+    "classicChars": "अभ्यास अक्षर",
+    "customChars": "कस्टम अक्षर (1–4)",
+    "apply": "लागू करें",
+    "traceOpacity": "ट्रेस गाइड",
+    "traceOff": "बंद",
+    "traceLight": "हल्का",
+    "traceMed": "मध्यम",
+    "traceStrong": "गहरा",
+    "gridStyle": "ग्रिड",
+    "gridMi": "मी",
+    "gridJiu": "9-खाना",
+    "gridTian": "क्रॉस",
+    "gridBlank": "सादा",
+    "demoStroke": "डेमो चलाएँ (永)",
+    "brush": "ब्रश",
+    "inkTone": "स्याही",
+    "inkBlack": "गहरी",
+    "inkSumi": "सुमी",
+    "inkLight": "हल्की",
+    "inkVermilion": "मुहर",
+    "brushSize": "आकार",
+    "inkBleed": "फैलाव",
+    "dryBrush": "सूखा ब्रश",
+    "undo": "पूर्ववत",
+    "redo": "पुनः",
+    "clear": "साफ़ करें",
+    "export": "निर्यात",
+    "exportArtwork": "कला निर्यात",
+    "includeGrid": "ग्रिड शामिल करें",
+    "includeSeal": "लाल मुहर जोड़ें",
+    "sealChar": "मुहर अक्षर",
+    "savePng": "PNG सहेजें",
+    "shareArtwork": "साझा करें",
+    "backupTitle": "बैकअप (JSON)",
+    "backupJson": "JSON निर्यात",
+    "restoreJson": "JSON पुनर्स्थापना",
+    "shareApp": "ऐप साझा करें",
+    "prevChar": "पिछला",
+    "nextChar": "अगला",
+    "cycleGrid": "ग्रिड बदलें",
+    "brushSettings": "ब्रश सेटिंग",
+    "canvasLabel": "सुलेख राइस पेपर कैनवास",
+    "clearedToast": "साफ़ किया गया",
+    "restoredToast": "बैकअप लौटाया गया",
+    "savedPngToast": "PNG सहेजा गया",
+    "savedJsonToast": "JSON सहेजा गया",
+    "invalidJsonToast": "अमान्य फ़ाइल",
+    "copiedShareToast": "कॉपी हो गया",
+    "sharedToast": "साझा किया गया",
+    "customAppliedToast": "कस्टम अक्षर लागू",
+    "nothingToShareToast": "पहले कुछ लिखें",
+    "gridChangedToast": "ग्रिड:",
+    "shareText": "ब्रश सुलेख (by TaiOne) में अभ्यास किया गया।",
+    "guideBrush": "ब्रश: धीमी गति से स्याही फैलती है, तेज़ स्ट्रोक से सूखे ब्रश की बनावट बनती है।",
+    "guideCopybook": "गाइड: क्लासिक अक्षर चुनें या 1–4 अपने अक्षर जोड़ें।",
+    "guideExport": "निर्यात: मुहर सहित PNG या JSON बैकअप सहेजें।",
+    "guideShortcuts": "शॉर्टकट: Ctrl/⌘+Z पूर्ववत, [ ] आकार, ? सहायता, Esc बंद करें।",
+    "guidePrivacy": "गोपनीयता: आपका सारा डेटा केवल इसी डिवाइस पर रहता है।",
+    "moreApps": "TaiOne के अन्य ऐप ↗",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appName": "তুলি ক্যালিগ্রাফি",
+    "copybook": "নমুনা",
+    "classicChars": "অনুশীলন অক্ষর",
+    "customChars": "নিজের অক্ষর (1–4)",
+    "apply": "প্রয়োগ",
+    "traceOpacity": "ট্রেস গাইড",
+    "traceOff": "বন্ধ",
+    "traceLight": "হালকা",
+    "traceMed": "মাঝারি",
+    "traceStrong": "গাঢ়",
+    "gridStyle": "গ্রিড",
+    "gridMi": "মি",
+    "gridJiu": "৯-ঘর",
+    "gridTian": "ক্রস",
+    "gridBlank": "ফাঁকা",
+    "demoStroke": "ডেমো দেখুন (永)",
+    "brush": "তুলি",
+    "inkTone": "কালি",
+    "inkBlack": "গাঢ়",
+    "inkSumi": "সুমি",
+    "inkLight": "হালকা",
+    "inkVermilion": "সিল",
+    "brushSize": "আকার",
+    "inkBleed": "ছড়ানো",
+    "dryBrush": "শুকনো তুলি",
+    "undo": "পূর্বাবস্থা",
+    "redo": "পুনরায়",
+    "clear": "মুছুন",
+    "export": "রপ্তানি",
+    "exportArtwork": "রপ্তানি করুন",
+    "includeGrid": "গ্রিড রাখুন",
+    "includeSeal": "লাল সিল যোগ করুন",
+    "sealChar": "সিল অক্ষর",
+    "savePng": "PNG সংরক্ষণ",
+    "shareArtwork": "শেয়ার",
+    "backupTitle": "ব্যাকআপ (JSON)",
+    "backupJson": "JSON রপ্তানি",
+    "restoreJson": "JSON পুনরুদ্ধার",
+    "shareApp": "অ্যাপ শেয়ার করুন",
+    "prevChar": "আগের",
+    "nextChar": "পরের",
+    "cycleGrid": "গ্রিড বদল",
+    "brushSettings": "তুলির সেটিং",
+    "canvasLabel": "ক্যালিগ্রাফি ক্যানভাস",
+    "clearedToast": "মুছে ফেলা হয়েছে",
+    "restoredToast": "ব্যাকআপ ফিরেছে",
+    "savedPngToast": "PNG সংরক্ষিত",
+    "savedJsonToast": "JSON সংরক্ষিত",
+    "invalidJsonToast": "অবৈধ ফাইল",
+    "copiedShareToast": "কপি হয়েছে",
+    "sharedToast": "শেয়ার হয়েছে",
+    "customAppliedToast": "নমুনা প্রয়োগ হয়েছে",
+    "nothingToShareToast": "আগে কিছু লিখুন",
+    "gridChangedToast": "গ্রিড:",
+    "shareText": "তুলি ক্যালিগ্রাফি (by TaiOne) দিয়ে অনুশীলন করা হয়েছে।",
+    "guideBrush": "তুলি: ধীরে লিখলে কালি জমে ছড়ায়; দ্রুত টানে শুকনো তুলির ছাপ আসে।",
+    "guideCopybook": "নমুনা: ক্লাসিক অক্ষর বা 1–4 টি নিজের অক্ষর লিখুন।",
+    "guideExport": "রপ্তানি: সিলসহ PNG বা JSON ব্যাকআপ সংরক্ষণ করুন।",
+    "guideShortcuts": "শর্টকাট: Ctrl/⌘+Z পূর্বাবস্থা, [ ] আকার, ? সাহায্য, Esc বন্ধ।",
+    "guidePrivacy": "গোপনীয়তা: সব তথ্য কেবল আপনার ডিভাইসে থাকে।",
+    "moreApps": "TaiOne-এর অন্য অ্যাপ ↗",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appName": "Kaligrafi Kuas",
+    "copybook": "Contoh",
+    "classicChars": "Karakter latihan",
+    "customChars": "Teks sendiri (1–4)",
+    "apply": "Terapkan",
+    "traceOpacity": "Panduan",
+    "traceOff": "Mati",
+    "traceLight": "Tipis",
+    "traceMed": "Sedang",
+    "traceStrong": "Tebal",
+    "gridStyle": "Kisi",
+    "gridMi": "Mi",
+    "gridJiu": "9 Kotak",
+    "gridTian": "Silang",
+    "gridBlank": "Polos",
+    "demoStroke": "Putar demo (永)",
+    "brush": "Kuas",
+    "inkTone": "Tinta",
+    "inkBlack": "Pekat",
+    "inkSumi": "Sumi",
+    "inkLight": "Tipis",
+    "inkVermilion": "Stempel",
+    "brushSize": "Ukuran",
+    "inkBleed": "Serapan",
+    "dryBrush": "Kuas kering",
+    "undo": "Urungkan",
+    "redo": "Ulangi",
+    "clear": "Bersihkan",
+    "export": "Ekspor",
+    "exportArtwork": "Ekspor karya",
+    "includeGrid": "Sertakan kisi",
+    "includeSeal": "Tambah cap merah",
+    "sealChar": "Huruf cap",
+    "savePng": "Simpan PNG",
+    "shareArtwork": "Bagikan",
+    "backupTitle": "Cadangan (JSON)",
+    "backupJson": "Ekspor JSON",
+    "restoreJson": "Pulihkan JSON",
+    "shareApp": "Bagikan aplikasi",
+    "prevChar": "Sebelumnya",
+    "nextChar": "Berikutnya",
+    "cycleGrid": "Ganti kisi",
+    "brushSettings": "Pengaturan kuas",
+    "canvasLabel": "Kanvas kertas beras",
+    "clearedToast": "Kertas dibersihkan",
+    "restoredToast": "Cadangan dipulihkan",
+    "savedPngToast": "PNG tersimpan",
+    "savedJsonToast": "JSON tersimpan",
+    "invalidJsonToast": "Berkas tidak valid",
+    "copiedShareToast": "Ringkasan disalin",
+    "sharedToast": "Dibagikan",
+    "customAppliedToast": "Contoh diterapkan",
+    "nothingToShareToast": "Tulis sesuatu dulu",
+    "gridChangedToast": "Kisi:",
+    "shareText": "Latihan dengan Kaligrafi Kuas (by TaiOne).",
+    "guideBrush": "Kuas: lambat agar tinta meresap; cepat untuk ujung lancip dan sapuan kering.",
+    "guideCopybook": "Contoh: pilih karakter klasik atau ketik 1–4 karakter sendiri.",
+    "guideExport": "Ekspor: PNG dengan cap opsional atau cadangan JSON.",
+    "guideShortcuts": "Pintasan: Ctrl/⌘+Z urungkan, [ ] ukuran, ? bantuan, Esc tutup.",
+    "guidePrivacy": "Privasi: semua data tetap di perangkat ini, tanpa iklan.",
+    "moreApps": "Aplikasi TaiOne lainnya ↗",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi."
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appName": "Thư pháp bút lông",
+    "copybook": "Chữ mẫu",
+    "classicChars": "Chữ luyện viết",
+    "customChars": "Tự nhập (1–4 chữ)",
+    "apply": "Áp dụng",
+    "traceOpacity": "Độ mờ mẫu",
+    "traceOff": "Tắt",
+    "traceLight": "Nhạt",
+    "traceMed": "Vừa",
+    "traceStrong": "Đậm",
+    "gridStyle": "Ô lưới",
+    "gridMi": "Chữ Mễ",
+    "gridJiu": "9 ô",
+    "gridTian": "Chữ Điền",
+    "gridBlank": "Trống",
+    "demoStroke": "Xem mẫu viết (永)",
+    "brush": "Bút lông",
+    "inkTone": "Màu mực",
+    "inkBlack": "Đen đậm",
+    "inkSumi": "Mực tàu",
+    "inkLight": "Mực nhạt",
+    "inkVermilion": "Son",
+    "brushSize": "Cỡ bút",
+    "inkBleed": "Độ loang",
+    "dryBrush": "Nét xước khô",
+    "undo": "Hoàn tác",
+    "redo": "Làm lại",
+    "clear": "Xóa giấy",
+    "export": "Xuất",
+    "exportArtwork": "Xuất tác phẩm",
+    "includeGrid": "Kèm ô lưới",
+    "includeSeal": "Thêm ấn đỏ",
+    "sealChar": "Chữ ấn",
+    "savePng": "Lưu ảnh PNG",
+    "shareArtwork": "Chia sẻ",
+    "backupTitle": "Sao lưu (JSON)",
+    "backupJson": "Xuất JSON",
+    "restoreJson": "Khôi phục JSON",
+    "shareApp": "Chia sẻ ứng dụng",
+    "prevChar": "Chữ trước",
+    "nextChar": "Chữ sau",
+    "cycleGrid": "Đổi ô lưới",
+    "brushSettings": "Cài đặt bút",
+    "canvasLabel": "Giấy tuyên thư pháp",
+    "clearedToast": "Đã xóa giấy",
+    "restoredToast": "Đã khôi phục",
+    "savedPngToast": "Đã xuất PNG",
+    "savedJsonToast": "Đã lưu JSON",
+    "invalidJsonToast": "Tệp không hợp lệ",
+    "copiedShareToast": "Đã sao chép",
+    "sharedToast": "Đã chia sẻ",
+    "customAppliedToast": "Đã áp dụng mẫu",
+    "nothingToShareToast": "Hãy viết vài nét trước",
+    "gridChangedToast": "Ô lưới:",
+    "shareText": "Luyện chữ cùng Thư pháp bút lông (by TaiOne).",
+    "guideBrush": "Bút lông: viết chậm mực loang đậm, lướt nhanh tạo mũi nhọn và nét khô tự nhiên.",
+    "guideCopybook": "Chữ mẫu: chọn chữ cổ điển hoặc tự nhập 1–4 chữ.",
+    "guideExport": "Xuất: lưu PNG kèm ấn đỏ hoặc sao lưu JSON.",
+    "guideShortcuts": "Phím tắt: Ctrl/⌘+Z hoàn tác, [ ] cỡ bút, ? hướng dẫn, Esc đóng.",
+    "guidePrivacy": "Riêng tư: mọi dữ liệu chỉ lưu trên máy của bạn.",
+    "moreApps": "Ứng dụng khác của TaiOne ↗",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại."
+  },
+  "th": {
+    "name": "ไทย",
+    "appName": "พู่กันคัดลายมือ",
+    "copybook": "ตัวแบบ",
+    "classicChars": "อักษรฝึกเขียน",
+    "customChars": "ข้อความเอง (1–4)",
+    "apply": "ใช้",
+    "traceOpacity": "ความเข้มเส้นร่าง",
+    "traceOff": "ปิด",
+    "traceLight": "อ่อน",
+    "traceMed": "กลาง",
+    "traceStrong": "เข้ม",
+    "gridStyle": "ตาราง",
+    "gridMi": "หมี่จื้อ",
+    "gridJiu": "9 ช่อง",
+    "gridTian": "กากบาท",
+    "gridBlank": "ว่าง",
+    "demoStroke": "เล่นตัวอย่าง (永)",
+    "brush": "พู่กัน",
+    "inkTone": "หมึก",
+    "inkBlack": "ดำเข้ม",
+    "inkSumi": "หมึกจีน",
+    "inkLight": "จาง",
+    "inkVermilion": "ตราประทับ",
+    "brushSize": "ขนาดพู่กัน",
+    "inkBleed": "การซึมหมึก",
+    "dryBrush": "พู่กันแห้ง",
+    "undo": "ย้อนกลับ",
+    "redo": "ทำซ้ำ",
+    "clear": "ล้างกระดาษ",
+    "export": "ส่งออก",
+    "exportArtwork": "ส่งออกผลงาน",
+    "includeGrid": "รวมเส้นตาราง",
+    "includeSeal": "เพิ่มตราประทับแดง",
+    "sealChar": "อักษรตรา",
+    "savePng": "บันทึก PNG",
+    "shareArtwork": "แชร์ผลงาน",
+    "backupTitle": "สำรองข้อมูล (JSON)",
+    "backupJson": "ส่งออก JSON",
+    "restoreJson": "กู้คืน JSON",
+    "shareApp": "แชร์แอปนี้",
+    "prevChar": "ก่อนหน้า",
+    "nextChar": "ถัดไป",
+    "cycleGrid": "เปลี่ยนตาราง",
+    "brushSettings": "ตั้งค่าพู่กัน",
+    "canvasLabel": "กระดาษสาคัดลายมือ",
+    "clearedToast": "ล้างกระดาษแล้ว",
+    "restoredToast": "กู้คืนแล้ว",
+    "savedPngToast": "บันทึก PNG แล้ว",
+    "savedJsonToast": "บันทึก JSON แล้ว",
+    "invalidJsonToast": "ไฟล์ไม่ถูกต้อง",
+    "copiedShareToast": "คัดลอกแล้ว",
+    "sharedToast": "แชร์แล้ว",
+    "customAppliedToast": "ใช้ตัวแบบแล้ว",
+    "nothingToShareToast": "กรุณาวาดก่อน",
+    "gridChangedToast": "ตาราง:",
+    "shareText": "ฝึกเขียนพู่กันด้วย พู่กันคัดลายมือ (by TaiOne)",
+    "guideBrush": "พู่กัน: ลากช้าหมึกซึมเข้ม ลากเร็วปลายเรียวและเกิดรอยพู่กันแห้ง",
+    "guideCopybook": "ตัวแบบ: เลือกอักษรคลาสสิกหรือพิมพ์เอง 1–4 ตัว",
+    "guideExport": "ส่งออก: บันทึก PNG พร้อมตราประทับหรือสำรอง JSON",
+    "guideShortcuts": "ปุ่มลัด: Ctrl/⌘+Z ย้อนกลับ, [ ] ขนาด, ? วิธีใช้, Esc ปิด",
+    "guidePrivacy": "ความเป็นส่วนตัว: ข้อมูลทั้งหมดเก็บไว้ในเครื่องนี้เท่านั้น",
+    "moreApps": "แอปอื่นของ TaiOne ↗",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure Canvas 2D calligraphy brush physics, Xuan paper generator, grids, copybook demo & chop seal.
+// All stroke coordinates are normalized [0..1] relative to the square rice paper for lossless resize & export.
+
+const InkEngine = (() => {
+  const INK_TONES = Object.freeze([
+    { id: 'black', hex: '#141311', rgb: [20, 19, 17] },
+    { id: 'sumi', hex: '#2e2c28', rgb: [46, 44, 40] },
+    { id: 'light', hex: '#5d5b54', rgb: [93, 91, 84] },
+    { id: 'vermilion', hex: '#9f2c22', rgb: [159, 44, 34] }
+  ]);
+
+  const CLASSIC_CHARS = Object.freeze(['永', '水', '心', '靜', '墨', '和', '春', '福', '龍', '竹']);
+  const GRID_MODES = Object.freeze(['mi', 'jiu', 'tian', 'blank']);
+  const TRACE_LEVELS = Object.freeze([0, 0.16, 0.28, 0.44]);
+
+  function getInk(id) {
+    return INK_TONES.find(t => t.id === id) || INK_TONES[0];
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function hashSeed(n) {
+    let x = (n | 0) ^ 0x9e3779b9;
+    x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
+    x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+    return (x ^ (x >>> 16)) >>> 0;
+  }
+
+  // Generate warm aged Xuan rice paper texture with organic mulberry fibers and tiny warm flecks.
+  let cachedPaper = null;
+  let cachedPaperSize = 0;
+
+  function getPaperCanvas(pxSize) {
+    const target = clamp(Math.round(pxSize), 256, 1280);
+    if (cachedPaper && Math.abs(cachedPaperSize - target) <= 64) return cachedPaper;
+
+    const c = document.createElement('canvas');
+    c.width = target;
+    c.height = target;
+    const ctx = c.getContext('2d');
+    const rand = mulberry32(2026042);
+
+    // Warm ivory base gradient simulating sunlit Xuan paper
+    const grad = ctx.createRadialGradient(
+      target * 0.46, target * 0.42, target * 0.08,
+      target * 0.5, target * 0.5, target * 0.78
+    );
+    grad.addColorStop(0, '#faf6ee');
+    grad.addColorStop(0.68, '#f5efe2');
+    grad.addColorStop(1, '#ebe2d0');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, target, target);
+
+    // Soft cloudy paper tooth patches
+    for (let i = 0; i < 60; i++) {
+      const x = rand() * target;
+      const y = rand() * target;
+      const r = target * (0.04 + rand() * 0.11);
+      ctx.fillStyle = rand() > 0.5
+        ? `rgba(210, 198, 174, ${(0.015 + rand() * 0.025).toFixed(4)})`
+        : `rgba(255, 252, 245, ${(0.02 + rand() * 0.03).toFixed(4)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle mulberry fibers
+    ctx.lineCap = 'round';
+    const fiberCount = Math.round(target * 0.65);
+    for (let i = 0; i < fiberCount; i++) {
+      const x = rand() * target;
+      const y = rand() * target;
+      const len = target * (0.008 + rand() * 0.032);
+      const ang = rand() * Math.PI * 2;
+      const cx = x + Math.cos(ang + (rand() - 0.5) * 0.8) * len * 0.55;
+      const cy = y + Math.sin(ang + (rand() - 0.5) * 0.8) * len * 0.55;
+      const ex = x + Math.cos(ang) * len;
+      const ey = y + Math.sin(ang) * len;
+      ctx.strokeStyle = rand() > 0.42
+        ? `rgba(182, 168, 142, ${(0.08 + rand() * 0.11).toFixed(3)})`
+        : `rgba(255, 253, 248, ${(0.18 + rand() * 0.18).toFixed(3)})`;
+      ctx.lineWidth = Math.max(0.5, target * (0.0005 + rand() * 0.0009));
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(cx, cy, ex, ey);
+      ctx.stroke();
+    }
+
+    // Tiny natural bark specks
+    for (let i = 0; i < Math.round(target * 0.35); i++) {
+      const x = rand() * target;
+      const y = rand() * target;
+      const r = Math.max(0.4, target * (0.0004 + rand() * 0.001));
+      ctx.fillStyle = `rgba(148, 130, 102, ${(0.06 + rand() * 0.12).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    cachedPaper = c;
+    cachedPaperSize = target;
+    return c;
+  }
+
+  function drawGrid(ctx, size, mode) {
+    if (!mode || mode === 'blank') return;
+    const pad = size * 0.065;
+    const inner = size - pad * 2;
+    const lineColor = 'rgba(165, 58, 48, 0.30)';
+    const dashColor = 'rgba(165, 58, 48, 0.22)';
+
+    ctx.save();
+    // Outer double border frame for authentic practice sheet feel
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = Math.max(1, size * 0.0032);
+    ctx.strokeRect(pad, pad, inner, inner);
+
+    const outerGap = Math.max(3, size * 0.0085);
+    ctx.strokeStyle = 'rgba(165, 58, 48, 0.16)';
+    ctx.lineWidth = Math.max(0.75, size * 0.0018);
+    ctx.strokeRect(pad - outerGap, pad - outerGap, inner + outerGap * 2, inner + outerGap * 2);
+
+    ctx.strokeStyle = dashColor;
+    ctx.lineWidth = Math.max(0.9, size * 0.0022);
+    ctx.setLineDash([Math.max(4, size * 0.012), Math.max(3, size * 0.009)]);
+
+    const mid = pad + inner / 2;
+    ctx.beginPath();
+    if (mode === 'mi' || mode === 'tian') {
+      ctx.moveTo(mid, pad);
+      ctx.lineTo(mid, pad + inner);
+      ctx.moveTo(pad, mid);
+      ctx.lineTo(pad + inner, mid);
+    }
+    if (mode === 'mi') {
+      ctx.moveTo(pad, pad);
+      ctx.lineTo(pad + inner, pad + inner);
+      ctx.moveTo(pad + inner, pad);
+      ctx.lineTo(pad, pad + inner);
+    }
+    if (mode === 'jiu') {
+      const t1 = pad + inner / 3;
+      const t2 = pad + (inner * 2) / 3;
+      ctx.moveTo(t1, pad);
+      ctx.lineTo(t1, pad + inner);
+      ctx.moveTo(t2, pad);
+      ctx.lineTo(t2, pad + inner);
+      ctx.moveTo(pad, t1);
+      ctx.lineTo(pad + inner, t1);
+      ctx.moveTo(pad, t2);
+      ctx.lineTo(pad + inner, t2);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBackground(ctx, size, options = {}) {
+    const paper = getPaperCanvas(size);
+    ctx.drawImage(paper, 0, 0, size, size);
+
+    if (options.grid && options.grid !== 'blank') {
+      drawGrid(ctx, size, options.grid);
+    }
+
+    const ch = options.char;
+    const opacity = options.traceOpacity || 0;
+    if (ch && opacity > 0) {
+      ctx.save();
+      const fontSize = size * 0.66;
+      ctx.font = `400 ${fontSize}px "Kaiti TC", "DFKai-SB", "BiauKai", "STKaiti", "Songti TC", "Noto Serif TC", "Hiragino Mincho ProN", "Yu Mincho", "Georgia", serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = `rgba(148, 48, 38, ${clamp(opacity, 0, 0.7).toFixed(3)})`;
+      // Tiny optical vertical nudge keeps CJK glyphs optically balanced inside 米字格
+      ctx.fillText(ch, size / 2, size / 2 + size * 0.018);
+      ctx.restore();
+    }
+  }
+
+  // Build deterministic bristle offsets across [-1..1] for authentic multi-filament strokes.
+  function makeBristles(seed) {
+    const rand = mulberry32(hashSeed(seed));
+    const list = [];
+    const count = 9;
+    for (let i = 0; i < count; i++) {
+      const base = (i / (count - 1)) * 2 - 1;
+      const offset = clamp(base + (rand() - 0.5) * 0.14, -1, 1);
+      list.push({
+        offset,
+        weight: 0.22 + rand() * 0.28,
+        // Inner core stays inked longer; outer edges break first into flying-white streaks
+        dryThreshold: 0.12 + (1 - Math.abs(offset)) * 0.55 + rand() * 0.18,
+        jitter: rand() * 100
+      });
+    }
+    return list;
+  }
+
+  // Render a single calligraphic stroke or prefix [0..endIdx] onto ctx.
+  // stroke = { pts: [{x,y,t,p}], size: px-at-600, ink: 'black'|..., bleed: 0..1, dry: 0..1, seed: int }
+  function renderStroke(ctx, size, stroke, upToIndex = null) {
+    const pts = stroke.pts;
+    if (!pts || pts.length === 0) return;
+    const limit = upToIndex === null ? pts.length : Math.min(pts.length, upToIndex);
+    if (limit <= 0) return;
+
+    const scale = size / 600;
+    const baseRadius = Math.max(1.5, (stroke.size || 24) * 0.5 * scale);
+    const ink = getInk(stroke.ink);
+    const [r, g, b] = ink.rgb;
+    const bleed = clamp(stroke.bleed ?? 0.45, 0, 1);
+    const dry = clamp(stroke.dry ?? 0.55, 0, 1);
+    const bristles = makeBristles(stroke.seed || (pts.length * 97 + Math.round(pts[0].x * 1000)));
+
+    ctx.save();
+
+    // Single tap dot (點 / 起筆停頓)
+    if (limit === 1) {
+      const pt = pts[0];
+      const cx = pt.x * size;
+      const cy = pt.y * size;
+      const rad = baseRadius * (0.72 + (pt.p ?? 0.5) * 0.58);
+      if (bleed > 0.05) {
+        const haloR = rad * (1 + bleed * 0.58);
+        const gr = ctx.createRadialGradient(cx, cy, rad * 0.35, cx, cy, haloR);
+        gr.addColorStop(0, `rgba(${r},${g},${b},${(bleed * 0.14).toFixed(3)})`);
+        gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        ctx.fillStyle = gr;
+        ctx.beginPath();
+        ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = `rgba(${r},${g},${b},0.92)`;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rad * 1.06, rad * 0.88, 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    let smoothVel = 0.08;
+    let smoothRad = baseRadius * 0.72;
+    let inkLoad = 1.0;
+    let totalDist = 0;
+
+    for (let i = 1; i < limit; i++) {
+      const p0 = pts[i - 1];
+      const p1 = pts[i];
+      const x0 = p0.x * size;
+      const y0 = p0.y * size;
+      const x1 = p1.x * size;
+      const y1 = p1.y * size;
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 0.01) continue;
+
+      const dt = Math.max(4, (p1.t ?? 0) - (p0.t ?? 0));
+      const rawVel = (dist / scale) / dt; // normalized speed in 600px-units per ms
+      smoothVel = smoothVel * 0.68 + rawVel * 0.32;
+
+      // Velocity -> simulated brush pressure: slow pause pools rich ink; fast flick tapers thin
+      const velPressure = clamp(1.12 - Math.pow(smoothVel * 0.55, 0.68), 0.18, 1.15);
+      const hasHwPressure = p1.hw === true && p1.p > 0;
+      const pressure = hasHwPressure ? (p1.p * 0.74 + velPressure * 0.26) : velPressure;
+
+      // Entry press bloom & slight natural exit taper
+      const startFactor = totalDist < baseRadius * 1.2
+        ? 0.72 + 0.34 * Math.min(1, (totalDist + dist) / (baseRadius * 1.2))
+        : 1.0;
+      const tailFactor = (limit === pts.length && pts.length > 4 && i >= limit - 3)
+        ? 0.86 - ((i - (limit - 3)) / 3) * 0.45
+        : 1.0;
+
+      const targetRad = clamp(baseRadius * pressure * startFactor * tailFactor, Math.max(1.0, baseRadius * 0.14), baseRadius * 1.38);
+      const nx = -dy / dist;
+      const ny = dx / dist;
+
+      // Deplete ink load gently as stroke travels faster & longer when dry brush is active
+      const drain = (dist / (size * 0.95)) * dry * (0.28 + smoothVel * 0.72);
+      inkLoad = clamp(inkLoad - drain, 0.16, 1.0);
+
+      // How strongly flying-white bristles separate on this segment
+      const splitStrength = clamp((dry * 0.85) * (smoothVel * 0.78 + (1 - inkLoad) * 0.95) - 0.18, 0, 1);
+
+      // Number of stamp steps along segment so curves feel velvety smooth
+      const stepLen = Math.max(0.8, Math.min(smoothRad, targetRad) * 0.18);
+      const steps = Math.max(1, Math.min(36, Math.ceil(dist / stepLen)));
+
+      for (let s = 1; s <= steps; s++) {
+        const u = s / steps;
+        const cx = x0 + dx * u;
+        const cy = y0 + dy * u;
+        const rad = smoothRad + (targetRad - smoothRad) * u;
+        const localDist = totalDist + dist * u;
+
+        // 1) Soft Xuan paper ink bleed halo (stronger when dwelling slow / high wetness)
+        if (bleed > 0.06 && (s === 1 || s === steps || s % 3 === 0)) {
+          const dwell = clamp(1.1 - smoothVel * 0.75, 0.25, 1.0);
+          const haloR = rad * (1.06 + bleed * 0.56 * dwell);
+          const haloA = bleed * dwell * (0.042 + 0.032 * inkLoad);
+          const gr = ctx.createRadialGradient(cx, cy, rad * 0.45, cx, cy, haloR);
+          gr.addColorStop(0, `rgba(${r},${g},${b},${haloA.toFixed(4)})`);
+          gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+          ctx.fillStyle = gr;
+          ctx.beginPath();
+          ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 2) Core ink deposit (slightly reduced alpha when flying-white splits strongly)
+        const coreAlpha = clamp((0.82 - splitStrength * 0.52) * (0.68 + 0.32 * inkLoad), 0.18, 0.90);
+        if (splitStrength < 0.72) {
+          ctx.fillStyle = `rgba(${r},${g},${b},${(coreAlpha * (1 - splitStrength * 0.42)).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rad * 0.96, rad * 0.74, Math.atan2(dy, dx), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3) Individual bristle filaments creating realistic flying-white streaks (飛白)
+        if (splitStrength > 0.08 || rad > 4 * scale) {
+          const fAlphaBase = clamp(0.32 + (1 - splitStrength) * 0.36, 0.20, 0.72);
+          for (let k = 0; k < bristles.length; k++) {
+            const br = bristles[k];
+            const tooth = 0.5 + 0.5 * Math.sin(localDist * 0.11 + br.jitter + Math.sin(localDist * 0.023 + k) * 2.2);
+            const drySkip = splitStrength * (1 - tooth * 0.55) > br.dryThreshold;
+            if (drySkip) continue;
+
+            const bx = cx + nx * br.offset * rad * 0.88;
+            const by = cy + ny * br.offset * rad * 0.88;
+            const brRad = Math.max(0.75, rad * br.weight * (splitStrength > 0.35 ? 0.82 : 1.05));
+            ctx.fillStyle = `rgba(${r},${g},${b},${(fAlphaBase * (0.65 + 0.35 * tooth)).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(bx, by, brRad, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      smoothRad = targetRad;
+      totalDist += dist;
+    }
+
+    ctx.restore();
+  }
+
+  function renderAllStrokes(ctx, size, strokes) {
+    ctx.clearRect(0, 0, size, size);
+    for (let i = 0; i < strokes.length; i++) {
+      renderStroke(ctx, size, strokes[i]);
+    }
+  }
+
+  // Draw a small tapered preview swoosh inside the Brush panel.
+  function renderBrushPreview(canvas, settings) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = canvas.clientWidth || 320;
+    const h = canvas.clientHeight || 72;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const paper = getPaperCanvas(360);
+    ctx.drawImage(paper, 0, 0, w, h);
+
+    // Build synthetic calligraphy swoosh points in canvas coordinates
+    const pts = [];
+    const steps = 42;
+    let t = 0;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const x = 0.08 + u * 0.84;
+      const y = 0.54 - Math.sin(u * Math.PI * 1.15) * 0.14 + Math.sin(u * Math.PI * 2) * 0.04;
+      // Start firm/slow, speed up mid-sweep for flying-white, slight pause before flick tail
+      const speedFactor = u < 0.18 ? 22 : u < 0.72 ? 6.5 : u < 0.85 ? 16 : 5;
+      t += speedFactor;
+      pts.push({ x, y, t, p: 0.5, hw: false });
+    }
+    ctx.save();
+    // Scale y cleanly to preview box using renderStroke mapped via square transform
+    const fakeSize = w;
+    ctx.scale(1, h / (w * 0.55));
+    renderStroke(ctx, fakeSize, {
+      pts: pts.map(pt => ({ ...pt, y: (pt.y * 0.55) })),
+      size: Math.min(44, Math.max(10, settings.size * 0.92)),
+      ink: settings.ink,
+      bleed: settings.bleed,
+      dry: settings.dry,
+      seed: 88042
+    });
+    ctx.restore();
+  }
+
+  // Draw traditional vermilion chop seal stamp on exported rice-paper artwork.
+  function drawSealStamp(ctx, size, text) {
+    const clean = (text || '墨').trim().slice(0, 2) || '墨';
+    const stampSize = Math.round(size * 0.088);
+    const x = Math.round(size * 0.835);
+    const y = Math.round(size * 0.835);
+
+    ctx.save();
+    ctx.fillStyle = '#a12b22';
+    // Slightly rounded hand-carved square chop
+    const r = Math.max(2, stampSize * 0.09);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + stampSize, y, x + stampSize, y + stampSize, r);
+    ctx.arcTo(x + stampSize, y + stampSize, x, y + stampSize, r);
+    ctx.arcTo(x, y + stampSize, x, y, r);
+    ctx.arcTo(x, y, x + stampSize, y, r);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner delicate border
+    ctx.strokeStyle = 'rgba(250, 245, 236, 0.82)';
+    ctx.lineWidth = Math.max(1.2, stampSize * 0.04);
+    const inset = stampSize * 0.1;
+    ctx.strokeRect(x + inset, y + inset, stampSize - inset * 2, stampSize - inset * 2);
+
+    // Carved seal characters
+    ctx.fillStyle = '#fbf5ea';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const chars = [...clean];
+    if (chars.length === 1) {
+      ctx.font = `700 ${Math.round(stampSize * 0.56)}px "Kaiti TC", "Songti TC", "Noto Serif TC", "Hiragino Mincho ProN", serif`;
+      ctx.fillText(chars[0], x + stampSize / 2, y + stampSize / 2 + stampSize * 0.02);
+    } else {
+      ctx.font = `700 ${Math.round(stampSize * 0.34)}px "Kaiti TC", "Songti TC", "Noto Serif TC", "Hiragino Mincho ProN", serif`;
+      ctx.fillText(chars[0], x + stampSize / 2, y + stampSize * 0.34);
+      ctx.fillText(chars[1], x + stampSize / 2, y + stampSize * 0.69);
+    }
+
+    // Subtle distressed ink grain so it feels pressed onto porous paper
+    const rand = mulberry32(hashSeed(clean.charCodeAt(0)));
+    ctx.fillStyle = 'rgba(248, 244, 234, 0.24)';
+    for (let i = 0; i < 42; i++) {
+      ctx.beginPath();
+      ctx.arc(x + rand() * stampSize, y + rand() * stampSize, Math.max(0.5, stampSize * (0.008 + rand() * 0.02)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Build authentic Eight Principles of Yong (永字八法) demo strokes with natural tempo & pressure.
+  function makeSegmentPts(knots, baseSeed) {
+    const out = [];
+    let t = 0;
+    for (let i = 0; i < knots.length - 1; i++) {
+      const a = knots[i];
+      const b = knots[i + 1];
+      const n = b.steps || 10;
+      for (let s = (i === 0 ? 0 : 1); s <= n; s++) {
+        const u = s / n;
+        const x = a.x + (b.x - a.x) * u;
+        const y = a.y + (b.y - a.y) * u;
+        const dt = a.dt + (b.dt - a.dt) * u;
+        const p = a.p + (b.p - a.p) * u;
+        if (s > 0 || i > 0) t += dt;
+        out.push({ x, y, t, p, hw: true });
+      }
+    }
+    return { pts: out, seed: baseSeed };
+  }
+
+  function createDemoYongStrokes(ink = 'black') {
+    const specs = [
+      // 1. 側 (Top dot)
+      [
+        { x: 0.435, y: 0.205, p: 0.36, dt: 14 },
+        { x: 0.488, y: 0.248, p: 0.96, dt: 22, steps: 9 },
+        { x: 0.512, y: 0.270, p: 0.68, dt: 24, steps: 5 }
+      ],
+      // 2. 勒 (Short horizontal) + 3. 努 (Vertical spine) + 4. 趯 (Upward hook)
+      [
+        { x: 0.382, y: 0.352, p: 0.60, dt: 18 },
+        { x: 0.448, y: 0.336, p: 0.64, dt: 11, steps: 7 },
+        { x: 0.506, y: 0.318, p: 0.96, dt: 28, steps: 6 },
+        { x: 0.502, y: 0.515, p: 0.80, dt: 12, steps: 14 },
+        { x: 0.496, y: 0.728, p: 0.88, dt: 16, steps: 14 },
+        { x: 0.490, y: 0.768, p: 0.98, dt: 28, steps: 5 },
+        { x: 0.415, y: 0.706, p: 0.16, dt: 6, steps: 8 }
+      ],
+      // 3. 策 + 掠 (Left horizontal sweep and diagonal downward sweep)
+      [
+        { x: 0.252, y: 0.495, p: 0.68, dt: 22 },
+        { x: 0.338, y: 0.468, p: 0.62, dt: 11, steps: 8 },
+        { x: 0.398, y: 0.452, p: 0.94, dt: 26, steps: 6 },
+        { x: 0.312, y: 0.585, p: 0.62, dt: 9, steps: 12 },
+        { x: 0.188, y: 0.700, p: 0.16, dt: 5, steps: 12 }
+      ],
+      // 4. 啄 (Short upper-right diagonal flick)
+      [
+        { x: 0.682, y: 0.382, p: 0.90, dt: 22 },
+        { x: 0.608, y: 0.448, p: 0.58, dt: 10, steps: 7 },
+        { x: 0.525, y: 0.496, p: 0.18, dt: 5, steps: 7 }
+      ],
+      // 5. 磔 (Long sweeping right leg with pause and foot)
+      [
+        { x: 0.512, y: 0.478, p: 0.32, dt: 10 },
+        { x: 0.608, y: 0.588, p: 0.70, dt: 12, steps: 11 },
+        { x: 0.722, y: 0.678, p: 1.04, dt: 22, steps: 11 },
+        { x: 0.818, y: 0.708, p: 0.22, dt: 6, steps: 9 }
+      ]
+    ];
+
+    return specs.map((knots, idx) => {
+      const { pts, seed } = makeSegmentPts(knots, 4201 + idx * 137);
+      return { pts, size: 30, ink, bleed: 0.48, dry: 0.58, seed };
+    });
+  }
+
+  return Object.freeze({
+    INK_TONES,
+    CLASSIC_CHARS,
+    GRID_MODES,
+    TRACE_LEVELS,
+    getInk,
+    getPaperCanvas,
+    drawGrid,
+    drawBackground,
+    renderStroke,
+    renderAllStrokes,
+    renderBrushPreview,
+    drawSealStamp,
+    createDemoYongStrokes
+  });
+})();
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const langStorageKey = 'ink-calligraphy.language';
+const stateStorageKey = 'ink-calligraphy.state.v1';
+const SCHEMA_VERSION = 1;
+const MAX_STROKES = 220;
+const MAX_POINTS_PER_STROKE = 900;
+
+const languageSelect = el('language');
+const helpDialog = el('helpDialog');
+const sheetBackdrop = el('sheetBackdrop');
+const toastEl = el('toast');
+const toastMsg = el('toastMsg');
+const toastUndoBtn = el('toastUndo');
+
+const bgCanvas = el('bgCanvas');
+const inkCanvas = el('inkCanvas');
+const paperFrame = el('paperFrame');
+const bgCtx = bgCanvas.getContext('2d');
+const inkCtx = inkCanvas.getContext('2d');
+const savedLayer = document.createElement('canvas');
+const savedCtx = savedLayer.getContext('2d');
+
+// App state (single source of truth; vector strokes are normalized [0..1])
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem('archive:ink-calligraphy:v002:' + langStorageKey)); } catch {}
+
+let strokes = [];
+let redoStack = [];
+let activeStroke = null;
+let activePointerId = null;
+let liveRafId = 0;
+let demoRafId = 0;
+let lastClearedSnapshot = null;
+let toastTimer = 0;
+let activeSheet = null;
+let lastTrigger = null;
+let canvasPxSize = 600;
+let persistTimer = 0;
+
+let settings = {
+  charList: [...InkEngine.CLASSIC_CHARS],
+  charIndex: 0,
+  grid: 'mi',
+  traceOpacity: 0.28,
+  ink: 'black',
+  size: 26,
+  bleed: 0.45,
+  dry: 0.55,
+  exportGrid: false,
+  exportSeal: true,
+  sealText: '墨'
+};
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function t(key) {
+  const dict = messages[currentLang()] || messages.en;
+  return dict[key] ?? messages.en[key] ?? key;
+}
+
+function safeLoadState() {
+  try {
+    const raw = localStorage.getItem('archive:ink-calligraphy:v002:' + stateStorageKey);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object' || data.schemaVersion !== SCHEMA_VERSION) return;
+    if (data.settings && typeof data.settings === 'object') {
+      const s = data.settings;
+      if (Array.isArray(s.charList) && s.charList.length > 0 && s.charList.every(c => typeof c === 'string' && c.length > 0)) {
+        settings.charList = s.charList.slice(0, 12);
+      }
+      if (Number.isInteger(s.charIndex) && s.charIndex >= 0 && s.charIndex < settings.charList.length) {
+        settings.charIndex = s.charIndex;
+      }
+      if (InkEngine.GRID_MODES.includes(s.grid)) settings.grid = s.grid;
+      if (typeof s.traceOpacity === 'number' && Number.isFinite(s.traceOpacity)) {
+        settings.traceOpacity = Math.max(0, Math.min(0.7, s.traceOpacity));
+      }
+      if (InkEngine.INK_TONES.some(i => i.id === s.ink)) settings.ink = s.ink;
+      if (typeof s.size === 'number' && Number.isFinite(s.size)) {
+        settings.size = Math.max(8, Math.min(52, Math.round(s.size)));
+      }
+      if (typeof s.bleed === 'number' && Number.isFinite(s.bleed)) {
+        settings.bleed = Math.max(0, Math.min(1, s.bleed));
+      }
+      if (typeof s.dry === 'number' && Number.isFinite(s.dry)) {
+        settings.dry = Math.max(0, Math.min(1, s.dry));
+      }
+      if (typeof s.exportGrid === 'boolean') settings.exportGrid = s.exportGrid;
+      if (typeof s.exportSeal === 'boolean') settings.exportSeal = s.exportSeal;
+      if (typeof s.sealText === 'string') settings.sealText = s.sealText.slice(0, 2);
+    }
+    if (Array.isArray(data.strokes)) {
+      strokes = sanitizeStrokes(data.strokes);
+    }
+  } catch {
+    // Ignore corrupted storage and proceed with clean defaults.
+  }
+}
+
+function sanitizeStroke(st) {
+  if (!st || typeof st !== 'object' || !Array.isArray(st.pts) || st.pts.length === 0) return null;
+  const pts = [];
+  for (let i = 0; i < Math.min(st.pts.length, MAX_POINTS_PER_STROKE); i++) {
+    const p = st.pts[i];
+    if (!p || typeof p.x !== 'number' || typeof p.y !== 'number' ||
+        !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    pts.push({
+      x: Math.max(-0.05, Math.min(1.05, Math.round(p.x * 10000) / 10000)),
+      y: Math.max(-0.05, Math.min(1.05, Math.round(p.y * 10000) / 10000)),
+      t: typeof p.t === 'number' && Number.isFinite(p.t) ? Math.round(p.t) : i * 12,
+      p: typeof p.p === 'number' && Number.isFinite(p.p) ? Math.max(0, Math.min(1, Math.round(p.p * 1000) / 1000)) : 0.5,
+      hw: p.hw === true
+    });
+  }
+  if (!pts.length) return null;
+  return {
+    pts,
+    size: typeof st.size === 'number' && Number.isFinite(st.size) ? Math.max(8, Math.min(52, st.size)) : 24,
+    ink: InkEngine.INK_TONES.some(i => i.id === st.ink) ? st.ink : 'black',
+    bleed: typeof st.bleed === 'number' && Number.isFinite(st.bleed) ? Math.max(0, Math.min(1, st.bleed)) : 0.45,
+    dry: typeof st.dry === 'number' && Number.isFinite(st.dry) ? Math.max(0, Math.min(1, st.dry)) : 0.55,
+    seed: Number.isInteger(st.seed) ? st.seed : 4201
+  };
+}
+
+function sanitizeStrokes(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (let i = 0; i < Math.min(list.length, MAX_STROKES); i++) {
+    const clean = sanitizeStroke(list[i]);
+    if (clean) out.push(clean);
+  }
+  return out;
+}
+
+function saveStateNow() {
+  try {
+    const payload = JSON.stringify({
+      schemaVersion: SCHEMA_VERSION,
+      settings,
+      strokes: strokes.slice(-MAX_STROKES)
+    });
+    localStorage.setItem('archive:ink-calligraphy:v002:' + stateStorageKey, payload);
+  } catch {
+    // Quota exceeded or private browsing — keep running in memory safely.
+  }
+}
+
+function scheduleSave() {
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(saveStateNow, 180);
+}
+
+// Top-layer Toast with optional Undo button (R098 + R099)
+function showToast(message, options = {}) {
+  if (!toastEl || !toastMsg) return;
+  clearTimeout(toastTimer);
+  toastMsg.textContent = String(message ?? '');
+  if (toastUndoBtn) {
+    if (typeof options.onUndo === 'function') {
+      toastUndoBtn.hidden = false;
+      toastUndoBtn.onclick = () => {
+        const fn = options.onUndo;
+        hideToast();
+        fn();
+      };
+    } else {
+      toastUndoBtn.hidden = true;
+      toastUndoBtn.onclick = null;
+    }
+  }
+  if (typeof toastEl.showPopover === 'function') {
+    try { if (toastEl.matches(':popover-open')) toastEl.hidePopover(); } catch {}
+    try { toastEl.showPopover(); } catch {}
+  }
+  toastEl.classList.add('show');
+  const duration = options.durationMs ?? (options.onUndo ? 4500 : 1900);
+  toastTimer = setTimeout(hideToast, duration);
+}
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  if (!toastEl) return;
+  toastEl.classList.remove('show');
+  if (typeof toastEl.hidePopover === 'function') {
+    try { if (toastEl.matches(':popover-open')) toastEl.hidePopover(); } catch {}
+  }
+}
+
+// Global error guard (never leave a silent white screen)
+window.addEventListener('error', () => {
+  showToast(t('invalidJsonToast'), { durationMs: 2800 });
+});
+window.addEventListener('unhandledrejection', () => {
+  showToast(t('updateFailed'), { durationMs: 2800 });
+});
+
+// Canvas layout & rendering
+function updateGridIcon(grid) {
+  const icon = el('gridIcon');
+  if (!icon) return;
+  icon.replaceChildren();
+  const ns = 'http://www.w3.org/2000/svg';
+  const rect = document.createElementNS(ns, 'rect');
+  rect.setAttribute('x', '3.5');
+  rect.setAttribute('y', '3.5');
+  rect.setAttribute('width', '17');
+  rect.setAttribute('height', '17');
+  rect.setAttribute('rx', '1.5');
+  icon.append(rect);
+  const addLine = (x1, y1, x2, y2, dashed = true) => {
+    const l = document.createElementNS(ns, 'line');
+    l.setAttribute('x1', String(x1));
+    l.setAttribute('y1', String(y1));
+    l.setAttribute('x2', String(x2));
+    l.setAttribute('y2', String(y2));
+    if (dashed) l.setAttribute('stroke-dasharray', '2 2');
+    l.setAttribute('opacity', '0.7');
+    icon.append(l);
+  };
+  if (grid === 'mi' || grid === 'tian') {
+    addLine(12, 3.5, 12, 20.5);
+    addLine(3.5, 12, 20.5, 12);
+  }
+  if (grid === 'mi') {
+    addLine(3.5, 3.5, 20.5, 20.5);
+    addLine(20.5, 3.5, 3.5, 20.5);
+  }
+  if (grid === 'jiu') {
+    addLine(9.1, 3.5, 9.1, 20.5);
+    addLine(14.9, 3.5, 14.9, 20.5);
+    addLine(3.5, 9.1, 20.5, 9.1);
+    addLine(3.5, 14.9, 20.5, 14.9);
+  }
+}
+
+function resizeCanvases() {
+  const rect = paperFrame.getBoundingClientRect();
+  const cssSize = Math.max(240, Math.round(rect.width || 360));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const nextPx = Math.min(2048, Math.max(240, Math.round(cssSize * dpr)));
+  canvasPxSize = nextPx;
+
+  bgCanvas.width = nextPx;
+  bgCanvas.height = nextPx;
+  inkCanvas.width = nextPx;
+  inkCanvas.height = nextPx;
+  savedLayer.width = nextPx;
+  savedLayer.height = nextPx;
+
+  renderBackground();
+  rebuildSavedLayer();
+  blitInk();
+}
+
+function renderBackground() {
+  const char = settings.charList[settings.charIndex] || '';
+  InkEngine.drawBackground(bgCtx, canvasPxSize, {
+    grid: settings.grid,
+    char,
+    traceOpacity: settings.traceOpacity
+  });
+}
+
+function rebuildSavedLayer() {
+  InkEngine.renderAllStrokes(savedCtx, canvasPxSize, strokes);
+}
+
+function blitInk() {
+  inkCtx.clearRect(0, 0, canvasPxSize, canvasPxSize);
+  inkCtx.drawImage(savedLayer, 0, 0);
+  if (activeStroke) {
+    InkEngine.renderStroke(inkCtx, canvasPxSize, activeStroke);
+  }
+}
+
+function syncToolbarUI() {
+  const currentChar = settings.charList[settings.charIndex] || '永';
+  el('templateChar').textContent = settings.traceOpacity > 0 ? currentChar : '字';
+  el('templateBtn').setAttribute('aria-label', `${t('copybook')}: ${currentChar}`);
+  el('undoBtn').disabled = strokes.length === 0;
+  el('redoBtn').disabled = redoStack.length === 0;
+  updateGridIcon(settings.grid);
+  const ink = InkEngine.getInk(settings.ink);
+  const swatch = el('brushSwatch');
+  swatch.style.background = ink.hex;
+  const dotSize = Math.round(10 + ((settings.size - 8) / 44) * 14);
+  swatch.style.width = dotSize + 'px';
+  swatch.style.height = dotSize + 'px';
+  syncSheetActiveStates();
+}
+
+function syncSheetActiveStates() {
+  const curChar = settings.charList[settings.charIndex] || '';
+  for (const btn of el('charPresets').querySelectorAll('button')) {
+    btn.classList.toggle('active', btn.dataset.char === curChar);
+    btn.setAttribute('aria-pressed', String(btn.dataset.char === curChar));
+  }
+  for (const btn of el('opacityBtns').querySelectorAll('button')) {
+    const active = Math.abs(Number(btn.dataset.val) - settings.traceOpacity) < 0.02;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+  for (const btn of el('gridBtns').querySelectorAll('button')) {
+    const active = btn.dataset.grid === settings.grid;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+  for (const btn of el('inkBtns').querySelectorAll('button')) {
+    const active = btn.dataset.ink === settings.ink;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+  el('sizeRange').value = String(settings.size);
+  el('sizeVal').textContent = String(settings.size);
+  el('bleedRange').value = String(Math.round(settings.bleed * 100));
+  el('bleedVal').textContent = Math.round(settings.bleed * 100) + '%';
+  el('dryRange').value = String(Math.round(settings.dry * 100));
+  el('dryVal').textContent = Math.round(settings.dry * 100) + '%';
+  el('exportGrid').checked = settings.exportGrid;
+  el('exportSeal').checked = settings.exportSeal;
+  el('sealText').value = settings.sealText;
+  el('sealText').disabled = !settings.exportSeal;
+  if (activeSheet === 'brushSheet') {
+    InkEngine.renderBrushPreview(el('brushPreview'), settings);
+  }
+}
+
+// Sheet management (accessible modal overlays without conflicting with Help <dialog>)
+function openSheet(id, triggerEl) {
+  closeSheet();
+  const sheet = el(id);
+  if (!sheet) return;
+  activeSheet = id;
+  lastTrigger = triggerEl || document.activeElement;
+  sheetBackdrop.hidden = false;
+  sheet.hidden = false;
+  if (triggerEl?.hasAttribute('aria-expanded')) triggerEl.setAttribute('aria-expanded', 'true');
+  if (id === 'brushSheet') {
+    requestAnimationFrame(() => InkEngine.renderBrushPreview(el('brushPreview'), settings));
+  }
+  sheet.querySelector('button, input')?.focus({ preventScroll: true });
+}
+
+function closeSheet() {
+  if (!activeSheet) return;
+  const sheet = el(activeSheet);
+  if (sheet) sheet.hidden = true;
+  sheetBackdrop.hidden = true;
+  if (lastTrigger?.hasAttribute('aria-expanded')) lastTrigger.setAttribute('aria-expanded', 'false');
+  activeSheet = null;
+  if (lastTrigger && typeof lastTrigger.focus === 'function') {
+    lastTrigger.focus({ preventScroll: true });
+  }
+  lastTrigger = null;
+}
+
+// Demo animation (Eight Principles of Yong 永字八法)
+function cancelDemo() {
+  if (demoRafId) {
+    cancelAnimationFrame(demoRafId);
+    demoRafId = 0;
+  }
+}
+
+function playDemoYong() {
+  cancelDemo();
+  closeSheet();
+  if (strokes.length > 0) {
+    lastClearedSnapshot = strokes.slice();
+    strokes = [];
+    redoStack = [];
+  }
+  // Ensure tracing guide shows 永 for educational clarity
+  const yongIdx = settings.charList.indexOf('永');
+  if (yongIdx === -1) {
+    settings.charList = ['永', ...settings.charList.slice(0, 9)];
+    settings.charIndex = 0;
+    buildCharPresetButtons();
+  } else {
+    settings.charIndex = yongIdx;
+  }
+  if (settings.traceOpacity === 0) settings.traceOpacity = 0.22;
+  renderBackground();
+  rebuildSavedLayer();
+  blitInk();
+  syncToolbarUI();
+
+  const demoStrokes = InkEngine.createDemoYongStrokes(settings.ink);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) {
+    strokes = demoStrokes;
+    rebuildSavedLayer();
+    blitInk();
+    syncToolbarUI();
+    scheduleSave();
+    return;
+  }
+
+  let sIdx = 0;
+  let ptIdx = 0;
+  let lastTick = performance.now();
+
+  function step(now) {
+    const dt = now - lastTick;
+    if (dt >= 16) {
+      lastTick = now;
+      const cur = demoStrokes[sIdx];
+      ptIdx += 2;
+      if (ptIdx >= cur.pts.length) {
+        strokes.push(cur);
+        InkEngine.renderStroke(savedCtx, canvasPxSize, cur);
+        sIdx++;
+        ptIdx = 0;
+        activeStroke = null;
+        blitInk();
+        syncToolbarUI();
+        if (sIdx >= demoStrokes.length) {
+          demoRafId = 0;
+          scheduleSave();
+          return;
+        }
+      } else {
+        activeStroke = { ...cur, pts: cur.pts.slice(0, ptIdx) };
+        blitInk();
+      }
+    }
+    demoRafId = requestAnimationFrame(step);
+  }
+  demoRafId = requestAnimationFrame(step);
+}
+
+// Pointer event brush input
+function pointerToNorm(e) {
+  const rect = inkCanvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) / Math.max(1, rect.width);
+  const y = (e.clientY - rect.top) / Math.max(1, rect.height);
+  const isPen = e.pointerType === 'pen';
+  const hw = isPen && typeof e.pressure === 'number' && e.pressure > 0;
+  return {
+    x: Math.max(-0.04, Math.min(1.04, x)),
+    y: Math.max(-0.04, Math.min(1.04, y)),
+    t: e.timeStamp || performance.now(),
+    p: hw ? e.pressure : 0.5,
+    hw
+  };
+}
+
+function scheduleLiveDraw() {
+  if (liveRafId) return;
+  liveRafId = requestAnimationFrame(() => {
+    liveRafId = 0;
+    blitInk();
+  });
+}
+
+inkCanvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  if (activePointerId !== null) return;
+  cancelDemo();
+  e.preventDefault();
+  try { inkCanvas.setPointerCapture(e.pointerId); } catch {}
+  activePointerId = e.pointerId;
+  const pt = pointerToNorm(e);
+  activeStroke = {
+    pts: [pt],
+    size: settings.size,
+    ink: settings.ink,
+    bleed: settings.bleed,
+    dry: settings.dry,
+    seed: (Date.now() & 0xfffffff) ^ (strokes.length * 131)
+  };
+  scheduleLiveDraw();
+});
+
+inkCanvas.addEventListener('pointermove', e => {
+  if (e.pointerId !== activePointerId || !activeStroke) return;
+  e.preventDefault();
+  const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+  let added = false;
+  for (const ev of events) {
+    if (activeStroke.pts.length >= MAX_POINTS_PER_STROKE) break;
+    const pt = pointerToNorm(ev);
+    const prev = activeStroke.pts[activeStroke.pts.length - 1];
+    const dist = Math.hypot(pt.x - prev.x, pt.y - prev.y);
+    if (dist < 0.0012 && (pt.t - prev.t) < 16) continue;
+    activeStroke.pts.push(pt);
+    added = true;
+  }
+  if (added) scheduleLiveDraw();
+});
+
+function finishStroke(e) {
+  if (e && e.pointerId !== activePointerId) return;
+  if (activePointerId !== null) {
+    try { inkCanvas.releasePointerCapture(activePointerId); } catch {}
+  }
+  activePointerId = null;
+  if (!activeStroke) return;
+  const committed = activeStroke;
+  activeStroke = null;
+  if (strokes.length >= MAX_STROKES) strokes.shift();
+  strokes.push(committed);
+  redoStack = [];
+  InkEngine.renderStroke(savedCtx, canvasPxSize, committed);
+  blitInk();
+  syncToolbarUI();
+  scheduleSave();
+}
+
+inkCanvas.addEventListener('pointerup', finishStroke);
+inkCanvas.addEventListener('pointercancel', finishStroke);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    cancelDemo();
+    if (liveRafId) {
+      cancelAnimationFrame(liveRafId);
+      liveRafId = 0;
+    }
+    saveStateNow();
+  }
+});
+
+// Actions: undo, redo, clear (with 4.5s Undo Toast per R099)
+function undo() {
+  cancelDemo();
+  if (!strokes.length) return;
+  redoStack.push(strokes.pop());
+  rebuildSavedLayer();
+  blitInk();
+  syncToolbarUI();
+  scheduleSave();
+}
+
+function redo() {
+  cancelDemo();
+  if (!redoStack.length) return;
+  strokes.push(redoStack.pop());
+  rebuildSavedLayer();
+  blitInk();
+  syncToolbarUI();
+  scheduleSave();
+}
+
+function clearPaper() {
+  cancelDemo();
+  if (!strokes.length) {
+    showToast(t('nothingToShareToast'), { durationMs: 1400 });
+    return;
+  }
+  lastClearedSnapshot = strokes.slice();
+  strokes = [];
+  redoStack = [];
+  rebuildSavedLayer();
+  blitInk();
+  syncToolbarUI();
+  scheduleSave();
+  showToast(t('clearedToast'), {
+    durationMs: 4500,
+    onUndo: () => {
+      if (!lastClearedSnapshot) return;
+      strokes = lastClearedSnapshot;
+      lastClearedSnapshot = null;
+      rebuildSavedLayer();
+      blitInk();
+      syncToolbarUI();
+      scheduleSave();
+    }
+  });
+}
+
+function stepChar(delta) {
+  const n = settings.charList.length;
+  if (!n) return;
+  settings.charIndex = (settings.charIndex + delta + n) % n;
+  renderBackground();
+  syncToolbarUI();
+  scheduleSave();
+}
+
+function cycleGrid() {
+  const idx = InkEngine.GRID_MODES.indexOf(settings.grid);
+  settings.grid = InkEngine.GRID_MODES[(idx + 1) % InkEngine.GRID_MODES.length];
+  renderBackground();
+  syncToolbarUI();
+  scheduleSave();
+  const keyMap = { mi: 'gridMi', jiu: 'gridJiu', tian: 'gridTian', blank: 'gridBlank' };
+  showToast(`${t('gridChangedToast')} ${t(keyMap[settings.grid])}`, { durationMs: 1200 });
+}
+
+// High-resolution PNG export & R053 sharing
+function renderArtworkCanvas() {
+  const outSize = 1200;
+  const c = document.createElement('canvas');
+  c.width = outSize;
+  c.height = outSize;
+  const ctx = c.getContext('2d');
+  InkEngine.drawBackground(ctx, outSize, {
+    grid: settings.exportGrid ? settings.grid : 'blank',
+    char: '',
+    traceOpacity: 0
+  });
+  for (let i = 0; i < strokes.length; i++) {
+    InkEngine.renderStroke(ctx, outSize, strokes[i]);
+  }
+  if (settings.exportSeal) {
+    InkEngine.drawSealStamp(ctx, outSize, settings.sealText || '墨');
+  }
+  return c;
+}
+
+function exportPngBlob() {
+  const c = renderArtworkCanvas();
+  return new Promise(resolve => c.toBlob(blob => resolve(blob), 'image/png'));
+}
+
+function todayStamp() {
+  const d = new Date();
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.setAttribute('href', url);
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function copyShareText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* fallback below */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+async function handleDownloadPng() {
+  const blob = await exportPngBlob();
+  if (!blob) return;
+  triggerDownload(blob, `ink-calligraphy-${todayStamp()}.png`);
+  showToast(t('savedPngToast'));
+}
+
+async function handleShareArtwork() {
+  if (!strokes.length) {
+    showToast(t('nothingToShareToast'), { durationMs: 1600 });
+    return;
+  }
+  const shareUrl = location.protocol.startsWith('http')
+    ? location.origin + location.pathname
+    : 'https://peterkuo.github.io/ink-calligraphy/';
+  const curChar = settings.charList[settings.charIndex] || '';
+  const summary = `${t('shareText')}${curChar ? ' · ' + curChar : ''}\n${shareUrl}`;
+  const blob = await exportPngBlob();
+  if (blob && typeof navigator.share === 'function') {
+    const file = new File([blob], `ink-calligraphy-${todayStamp()}.png`, { type: 'image/png' });
+    const payload = (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] }))
+      ? { title: t('appName'), text: summary, files: [file] }
+      : { title: t('appName'), text: summary, url: shareUrl };
+    try {
+      await navigator.share(payload);
+      showToast(t('sharedToast'));
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+  if (blob) triggerDownload(blob, `ink-calligraphy-${todayStamp()}.png`);
+  await copyShareText(summary);
+  showToast(t('copiedShareToast'));
+}
+
+async function handleShareApp() {
+  const shareUrl = location.protocol.startsWith('http')
+    ? location.origin + location.pathname
+    : 'https://peterkuo.github.io/ink-calligraphy/';
+  const summary = `${t('shareText')}\n${shareUrl}`;
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: t('appName'), text: summary, url: shareUrl });
+      showToast(t('sharedToast'));
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+  await copyShareText(summary);
+  showToast(t('copiedShareToast'));
+}
+
+// JSON practice backup & restore
+function handleExportJson() {
+  const data = {
+    app: 'ink-calligraphy',
+    schemaVersion: SCHEMA_VERSION,
+    version: RELEASE,
+    exportedAt: new Date().toISOString(),
+    settings,
+    strokes
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  triggerDownload(blob, `ink-calligraphy-backup-${todayStamp()}.json`);
+  showToast(t('savedJsonToast'));
+}
+
+function handleImportJsonFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ''));
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.strokes)) {
+        throw Error('Invalid schema');
+      }
+      const clean = sanitizeStrokes(parsed.strokes);
+      if (parsed.settings && typeof parsed.settings === 'object') {
+        const s = parsed.settings;
+        if (Array.isArray(s.charList) && s.charList.length > 0 && s.charList.every(c => typeof c === 'string' && c.length > 0)) {
+          settings.charList = s.charList.slice(0, 12);
+          settings.charIndex = Math.max(0, Math.min(settings.charList.length - 1, Number(s.charIndex) || 0));
+        }
+        if (InkEngine.GRID_MODES.includes(s.grid)) settings.grid = s.grid;
+        if (typeof s.traceOpacity === 'number' && Number.isFinite(s.traceOpacity)) {
+          settings.traceOpacity = Math.max(0, Math.min(0.7, s.traceOpacity));
+        }
+        if (InkEngine.INK_TONES.some(i => i.id === s.ink)) settings.ink = s.ink;
+        if (typeof s.size === 'number' && Number.isFinite(s.size)) settings.size = Math.max(8, Math.min(52, Math.round(s.size)));
+        if (typeof s.bleed === 'number' && Number.isFinite(s.bleed)) settings.bleed = Math.max(0, Math.min(1, s.bleed));
+        if (typeof s.dry === 'number' && Number.isFinite(s.dry)) settings.dry = Math.max(0, Math.min(1, s.dry));
+      }
+      strokes = clean;
+      redoStack = [];
+      buildCharPresetButtons();
+      renderBackground();
+      rebuildSavedLayer();
+      blitInk();
+      syncToolbarUI();
+      saveStateNow();
+      closeSheet();
+      showToast(t('restoredToast'));
+    } catch {
+      showToast(t('invalidJsonToast'), { durationMs: 2600 });
+    }
+  };
+  reader.onerror = () => showToast(t('invalidJsonToast'), { durationMs: 2600 });
+  reader.readAsText(file);
+}
+
+// Dynamic option builders
+function buildCharPresetButtons() {
+  const wrap = el('charPresets');
+  wrap.replaceChildren();
+  const seen = [...new Set([...InkEngine.CLASSIC_CHARS, ...settings.charList])].slice(0, 15);
+  for (const ch of seen) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'char-chip';
+    btn.dataset.char = ch;
+    btn.lang = 'zh-Hant';
+    btn.textContent = ch;
+    btn.onclick = () => {
+      let idx = settings.charList.indexOf(ch);
+      if (idx === -1) {
+        settings.charList.push(ch);
+        idx = settings.charList.length - 1;
+      }
+      settings.charIndex = idx;
+      if (settings.traceOpacity === 0) settings.traceOpacity = 0.28;
+      renderBackground();
+      syncToolbarUI();
+      scheduleSave();
+    };
+    wrap.append(btn);
+  }
+}
+
+function buildOpacityButtons() {
+  const wrap = el('opacityBtns');
+  wrap.replaceChildren();
+  const labels = ['traceOff', 'traceLight', 'traceMed', 'traceStrong'];
+  InkEngine.TRACE_LEVELS.forEach((val, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'seg-btn';
+    btn.dataset.val = String(val);
+    btn.dataset.text = labels[idx];
+    btn.textContent = t(labels[idx]);
+    btn.onclick = () => {
+      settings.traceOpacity = val;
+      renderBackground();
+      syncToolbarUI();
+      scheduleSave();
+    };
+    wrap.append(btn);
+  });
+}
+
+function buildGridButtons() {
+  const wrap = el('gridBtns');
+  wrap.replaceChildren();
+  const labels = { mi: 'gridMi', jiu: 'gridJiu', tian: 'gridTian', blank: 'gridBlank' };
+  for (const mode of InkEngine.GRID_MODES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'seg-btn';
+    btn.dataset.grid = mode;
+    btn.dataset.text = labels[mode];
+    btn.textContent = t(labels[mode]);
+    btn.onclick = () => {
+      settings.grid = mode;
+      renderBackground();
+      syncToolbarUI();
+      scheduleSave();
+    };
+    wrap.append(btn);
+  }
+}
+
+function buildInkButtons() {
+  const wrap = el('inkBtns');
+  wrap.replaceChildren();
+  const labels = { black: 'inkBlack', sumi: 'inkSumi', light: 'inkLight', vermilion: 'inkVermilion' };
+  for (const tone of InkEngine.INK_TONES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ink-chip';
+    btn.dataset.ink = tone.id;
+    const dot = document.createElement('span');
+    dot.className = 'ink-dot';
+    dot.style.background = tone.hex;
+    const cap = document.createElement('span');
+    cap.dataset.text = labels[tone.id];
+    cap.textContent = t(labels[tone.id]);
+    btn.append(dot, cap);
+    btn.onclick = () => {
+      settings.ink = tone.id;
+      syncToolbarUI();
+      scheduleSave();
+    };
+    wrap.append(btn);
+  }
+}
+
+// Render Help paragraphs with R034 bold lead keyword safely via DOM nodes
+function formatGuideLine(node, raw) {
+  node.replaceChildren();
+  const sepIdx = raw.search(/[:：]/);
+  if (sepIdx > 0 && sepIdx < 36) {
+    const strong = document.createElement('strong');
+    strong.textContent = raw.slice(0, sepIdx + 1);
+    node.append(strong, document.createTextNode(raw.slice(sepIdx + 1)));
+  } else {
+    node.textContent = raw;
+  }
+}
+
+function translate() {
+  const code = currentLang();
+  const dict = messages[code] || messages.en;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = dict.appName;
+  languageSelect.options[0].textContent = dict.auto;
+  languageSelect.value = choice || 'auto';
+
+  const ariaMap = {
+    language: 'language',
+    help: 'help',
+    close: 'close',
+    prevChar: 'prevChar',
+    nextChar: 'nextChar',
+    gridBtn: 'cycleGrid',
+    brushBtn: 'brushSettings',
+    undoBtn: 'undo',
+    redoBtn: 'redo',
+    clearBtn: 'clear',
+    inkCanvas: 'canvasLabel',
+    copybookClose: 'close',
+    brushClose: 'close',
+    exportClose: 'close'
+  };
+  for (const [id, key] of Object.entries(ariaMap)) {
+    const node = el(id);
+    if (node) node.setAttribute('aria-label', dict[key]);
+  }
+
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (!dict[key]) continue;
+    if (key.startsWith('guide')) formatGuideLine(node, dict[key]);
+    else node.textContent = dict[key];
+  }
+
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'ink-calligraphy', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  syncToolbarUI();
+}
+
+// Wire controls
+el('version').textContent = RELEASE;
+languageSelect.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) {
+  languageSelect.add(new Option(text.name, code));
+}
+
+languageSelect.onchange = () => {
+  choice = matchLanguage(languageSelect.value);
+  try {
+    if (choice) localStorage.setItem('archive:ink-calligraphy:v002:' + langStorageKey, choice);
+    else localStorage.removeItem('archive:ink-calligraphy:v002:' + langStorageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+
+window.addEventListener('languagechange', () => {
+  if (!choice) translate();
+});
+
+el('help').onclick = () => {
+  closeSheet();
+  helpDialog.showModal();
+};
+
+el('prevChar').onclick = () => stepChar(-1);
+el('nextChar').onclick = () => stepChar(1);
+el('templateBtn').onclick = e => openSheet('copybookSheet', e.currentTarget);
+el('gridBtn').onclick = cycleGrid;
+el('brushBtn').onclick = e => openSheet('brushSheet', e.currentTarget);
+el('undoBtn').onclick = undo;
+el('redoBtn').onclick = redo;
+el('clearBtn').onclick = clearPaper;
+el('exportBtn').onclick = e => openSheet('exportSheet', e.currentTarget);
+
+el('copybookClose').onclick = closeSheet;
+el('brushClose').onclick = closeSheet;
+el('exportClose').onclick = closeSheet;
+sheetBackdrop.onclick = closeSheet;
+
+el('applyCustomChar').onclick = () => {
+  const raw = el('customCharInput').value.trim();
+  const chars = [...raw].filter(c => !/\s/.test(c)).slice(0, 4);
+  if (!chars.length) return;
+  settings.charList = chars;
+  settings.charIndex = 0;
+  if (settings.traceOpacity === 0) settings.traceOpacity = 0.28;
+  buildCharPresetButtons();
+  renderBackground();
+  syncToolbarUI();
+  scheduleSave();
+  el('customCharInput').value = '';
+  showToast(t('customAppliedToast'), { durationMs: 1600 });
+};
+
+el('customCharInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    el('applyCustomChar').click();
+  }
+});
+
+el('demoBtn').onclick = playDemoYong;
+
+el('sizeRange').addEventListener('input', e => {
+  settings.size = Number(e.target.value);
+  syncToolbarUI();
+  scheduleSave();
+});
+
+el('bleedRange').addEventListener('input', e => {
+  settings.bleed = Number(e.target.value) / 100;
+  syncToolbarUI();
+  scheduleSave();
+});
+
+el('dryRange').addEventListener('input', e => {
+  settings.dry = Number(e.target.value) / 100;
+  syncToolbarUI();
+  scheduleSave();
+});
+
+el('exportGrid').addEventListener('change', e => {
+  settings.exportGrid = Boolean(e.target.checked);
+  scheduleSave();
+});
+
+el('exportSeal').addEventListener('change', e => {
+  settings.exportSeal = Boolean(e.target.checked);
+  el('sealText').disabled = !settings.exportSeal;
+  scheduleSave();
+});
+
+el('sealText').addEventListener('input', e => {
+  settings.sealText = String(e.target.value || '').slice(0, 2);
+  scheduleSave();
+});
+
+el('downloadPngBtn').onclick = handleDownloadPng;
+el('shareBtn').onclick = handleShareArtwork;
+el('shareAppBtn').onclick = handleShareApp;
+el('exportJsonBtn').onclick = handleExportJson;
+el('importJsonBtn').onclick = () => el('importJsonFile').click();
+el('importJsonFile').addEventListener('change', e => {
+  const file = e.target.files?.[0];
+  handleImportJsonFile(file);
+  e.target.value = '';
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  const tag = document.activeElement?.tagName;
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (e.key === 'Escape' && activeSheet) {
+    e.preventDefault();
+    closeSheet();
+    return;
+  }
+  if (typing) return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    if (e.shiftKey) redo();
+    else undo();
+    return;
+  }
+  if (e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'y') {
+    e.preventDefault();
+    redo();
+    return;
+  }
+  if (!mod && e.key === '?') {
+    e.preventDefault();
+    if (!helpDialog.open) {
+      closeSheet();
+      helpDialog.showModal();
+    }
+    return;
+  }
+  if (!mod && e.key === '[') {
+    settings.size = Math.max(8, settings.size - 2);
+    syncToolbarUI();
+    scheduleSave();
+    return;
+  }
+  if (!mod && e.key === ']') {
+    settings.size = Math.min(52, settings.size + 2);
+    syncToolbarUI();
+    scheduleSave();
+  }
+});
+
+// Initial boot
+safeLoadState();
+buildCharPresetButtons();
+buildOpacityButtons();
+buildGridButtons();
+buildInkButtons();
+translate();
+resizeCanvases();
+
+let resizeTimer = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(resizeCanvases, 80);
+});
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'ink-calligraphy-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>

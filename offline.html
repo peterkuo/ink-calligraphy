@@ -938,7 +938,7 @@ SOFTWARE.</pre></details>
     <button id="toastUndo" type="button" class="toast-undo" data-text="undo" hidden>Undo</button>
   </div>
 <script>
-const RELEASE = 'v002';
+const RELEASE = 'v003';
 </script>
 <script>
 'use strict';
@@ -990,6 +990,7 @@ const messages = {
     "cycleGrid": "Cycle grid",
     "brushSettings": "Brush settings",
     "canvasLabel": "Calligraphy rice paper canvas",
+    "inkUnsaved": "Not saved",
     "clearedToast": "Paper cleared",
     "restoredToast": "Restored from backup",
     "savedPngToast": "Rice-paper PNG exported",
@@ -1081,6 +1082,7 @@ const messages = {
     "cycleGrid": "切換紙格",
     "brushSettings": "毛筆與墨色",
     "canvasLabel": "毛筆書法宣紙畫布",
+    "inkUnsaved": "筆跡未儲存",
     "clearedToast": "已清空宣紙",
     "restoredToast": "已從備份還原",
     "savedPngToast": "已匯出宣紙 PNG",
@@ -1172,6 +1174,7 @@ const messages = {
     "cycleGrid": "切换纸格",
     "brushSettings": "毛笔与墨色",
     "canvasLabel": "毛笔书法宣纸画布",
+    "inkUnsaved": "笔迹未保存",
     "clearedToast": "已清空宣纸",
     "restoredToast": "已从备份恢复",
     "savedPngToast": "已导出宣纸 PNG",
@@ -1263,6 +1266,7 @@ const messages = {
     "cycleGrid": "罫線切替",
     "brushSettings": "筆と墨",
     "canvasLabel": "書道キャンバス",
+    "inkUnsaved": "未保存",
     "clearedToast": "紙を消去しました",
     "restoredToast": "バックアップを復元しました",
     "savedPngToast": "PNG を保存しました",
@@ -1354,6 +1358,7 @@ const messages = {
     "cycleGrid": "격자 전환",
     "brushSettings": "붓 설정",
     "canvasLabel": "붓글씨 화선지 캔버스",
+    "inkUnsaved": "저장되지 않음",
     "clearedToast": "종이를 비웠습니다",
     "restoredToast": "백업을 복원했습니다",
     "savedPngToast": "PNG를 저장했습니다",
@@ -1445,6 +1450,7 @@ const messages = {
     "cycleGrid": "Cambiar guía",
     "brushSettings": "Ajustes de pincel",
     "canvasLabel": "Lienzo de papel de arroz",
+    "inkUnsaved": "Sin guardar",
     "clearedToast": "Papel limpiado",
     "restoredToast": "Copia restaurada",
     "savedPngToast": "PNG exportado",
@@ -1536,6 +1542,7 @@ const messages = {
     "cycleGrid": "Trocar grade",
     "brushSettings": "Pincel e tinta",
     "canvasLabel": "Tela de papel de arroz",
+    "inkUnsaved": "Não salvo",
     "clearedToast": "Papel limpo",
     "restoredToast": "Backup restaurado",
     "savedPngToast": "PNG salvo",
@@ -1627,6 +1634,7 @@ const messages = {
     "cycleGrid": "Changer grille",
     "brushSettings": "Réglages pinceau",
     "canvasLabel": "Papier de riz",
+    "inkUnsaved": "Non enregistré",
     "clearedToast": "Papier effacé",
     "restoredToast": "Sauvegarde restaurée",
     "savedPngToast": "PNG exporté",
@@ -1718,6 +1726,7 @@ const messages = {
     "cycleGrid": "Raster wechseln",
     "brushSettings": "Pinseleinstellungen",
     "canvasLabel": "Kalligrafie-Reispapier",
+    "inkUnsaved": "Nicht gespeichert",
     "clearedToast": "Papier geleert",
     "restoredToast": "Sicherung geladen",
     "savedPngToast": "PNG gespeichert",
@@ -1809,6 +1818,7 @@ const messages = {
     "cycleGrid": "Cambia griglia",
     "brushSettings": "Pennello",
     "canvasLabel": "Carta di riso",
+    "inkUnsaved": "Non salvato",
     "clearedToast": "Foglio pulito",
     "restoredToast": "Backup ripristinato",
     "savedPngToast": "PNG salvato",
@@ -1900,6 +1910,7 @@ const messages = {
     "cycleGrid": "Сменить сетку",
     "brushSettings": "Настройки кисти",
     "canvasLabel": "Рисовая бумага",
+    "inkUnsaved": "Не сохранено",
     "clearedToast": "Лист очищен",
     "restoredToast": "Копия восстановлена",
     "savedPngToast": "PNG сохранён",
@@ -1991,6 +2002,7 @@ const messages = {
     "cycleGrid": "Izgara değiştir",
     "brushSettings": "Fırça ayarları",
     "canvasLabel": "Pirinç kâğıdı tuvali",
+    "inkUnsaved": "Kaydedilmedi",
     "clearedToast": "Temizlendi",
     "restoredToast": "Yedek yüklendi",
     "savedPngToast": "PNG kaydedildi",
@@ -2082,6 +2094,7 @@ const messages = {
     "cycleGrid": "تغيير الشبكة",
     "brushSettings": "إعدادات الفرشاة",
     "canvasLabel": "لوحة ورق الأرز للخط",
+    "inkUnsaved": "لم يتم الحفظ",
     "clearedToast": "تم مسح الورقة",
     "restoredToast": "تمت الاستعادة",
     "savedPngToast": "تم حفظ PNG",
@@ -2173,6 +2186,7 @@ const messages = {
     "cycleGrid": "ग्रिड बदलें",
     "brushSettings": "ब्रश सेटिंग",
     "canvasLabel": "सुलेख राइस पेपर कैनवास",
+    "inkUnsaved": "सहेजा नहीं गया",
     "clearedToast": "साफ़ किया गया",
     "restoredToast": "बैकअप लौटाया गया",
     "savedPngToast": "PNG सहेजा गया",
@@ -2264,6 +2278,7 @@ const messages = {
     "cycleGrid": "গ্রিড বদল",
     "brushSettings": "তুলির সেটিং",
     "canvasLabel": "ক্যালিগ্রাফি ক্যানভাস",
+    "inkUnsaved": "সংরক্ষিত হয়নি",
     "clearedToast": "মুছে ফেলা হয়েছে",
     "restoredToast": "ব্যাকআপ ফিরেছে",
     "savedPngToast": "PNG সংরক্ষিত",
@@ -2355,6 +2370,7 @@ const messages = {
     "cycleGrid": "Ganti kisi",
     "brushSettings": "Pengaturan kuas",
     "canvasLabel": "Kanvas kertas beras",
+    "inkUnsaved": "Belum disimpan",
     "clearedToast": "Kertas dibersihkan",
     "restoredToast": "Cadangan dipulihkan",
     "savedPngToast": "PNG tersimpan",
@@ -2446,6 +2462,7 @@ const messages = {
     "cycleGrid": "Đổi ô lưới",
     "brushSettings": "Cài đặt bút",
     "canvasLabel": "Giấy tuyên thư pháp",
+    "inkUnsaved": "Chưa lưu",
     "clearedToast": "Đã xóa giấy",
     "restoredToast": "Đã khôi phục",
     "savedPngToast": "Đã xuất PNG",
@@ -2537,6 +2554,7 @@ const messages = {
     "cycleGrid": "เปลี่ยนตาราง",
     "brushSettings": "ตั้งค่าพู่กัน",
     "canvasLabel": "กระดาษสาคัดลายมือ",
+    "inkUnsaved": "ไม่ได้บันทึก",
     "clearedToast": "ล้างกระดาษแล้ว",
     "restoredToast": "กู้คืนแล้ว",
     "savedPngToast": "บันทึก PNG แล้ว",
@@ -3212,9 +3230,11 @@ function t(key) {
   return dict[key] ?? messages.en[key] ?? key;
 }
 
+let baseRaw = null;
 function safeLoadState() {
   try {
     const raw = localStorage.getItem(stateStorageKey);
+    baseRaw = raw;
     if (!raw) return;
     const data = JSON.parse(raw);
     if (!data || typeof data !== 'object' || data.schemaVersion !== SCHEMA_VERSION) return;
@@ -3246,6 +3266,7 @@ function safeLoadState() {
     }
     if (Array.isArray(data.strokes)) {
       strokes = sanitizeStrokes(data.strokes);
+      strokes.forEach((s, i) => strokeKeys.set(s, savedId(data, i)));
     }
   } catch {
     // Ignore corrupted storage and proceed with clean defaults.
@@ -3288,23 +3309,110 @@ function sanitizeStrokes(list) {
   return out;
 }
 
-function saveStateNow() {
-  try {
-    const payload = JSON.stringify({
-      schemaVersion: SCHEMA_VERSION,
-      settings,
-      strokes: strokes.slice(-MAX_STROKES)
-    });
-    localStorage.setItem(stateStorageKey, payload);
-  } catch {
-    // Quota exceeded or private browsing — keep running in memory safely.
+// Preserve stroke identity separately from the portable JSON drawing format.
+const strokeKeys = new WeakMap();
+let known = new Set();
+let savedSettings = {};
+let lastWrite = null;
+let removed = false;
+let pending = false;
+let saving = false;
+const settle = () => new Promise(resolve => setTimeout(resolve, 15));
+
+function strokeId(s) {
+  if (!strokeKeys.has(s)) strokeKeys.set(s, crypto.randomUUID());
+  return strokeKeys.get(s);
+}
+
+function savedId(data, index) {
+  return typeof data.strokeIds?.[index] === 'string' ? data.strokeIds[index] : 'legacy-' + index;
+}
+
+function writeInk() {
+  const raw = localStorage.getItem(stateStorageKey);
+  if (removed || (!raw && baseRaw)) throw Error('Drawing removed');
+  let disk;
+  try { disk = raw && JSON.parse(raw); }
+  catch (error) { if (raw !== baseRaw) throw error; }
+  if (raw !== baseRaw && (!Array.isArray(disk?.strokes) || disk.schemaVersion !== SCHEMA_VERSION)) {
+    throw Error('Unrecognized drawing');
   }
+  const previous = Array.isArray(disk?.strokes) ? disk.strokes : [];
+  const merged = new Map(previous.map((stroke, i) => [savedId(disk, i), stroke]));
+  if (merged.size !== previous.length) throw Error('Duplicate stroke');
+  const local = new Map(strokes.slice(-MAX_STROKES).map(s => [strokeId(s), s]));
+  // Undo or clear removes only visible strokes, never another tab's additions.
+  for (const id of known) if (!local.has(id)) merged.delete(id);
+  for (const [id, s] of local) if (!known.has(id)) merged.set(id, s);
+  if (merged.size > MAX_STROKES) throw Error('Drawing full');
+  const prefs = { ...disk?.settings };
+  for (const key of Object.keys(settings)) {
+    if (!(key in prefs) || JSON.stringify(savedSettings[key]) !== JSON.stringify(settings[key])) prefs[key] = settings[key];
+  }
+  const parent = disk?.revision || '';
+  const revision = crypto.randomUUID();
+  const payload = JSON.stringify({
+    schemaVersion: SCHEMA_VERSION, settings: prefs, strokes: [...merged.values()],
+    strokeIds: [...merged.keys()], parent, revision
+  });
+  localStorage.setItem(stateStorageKey, payload);
+  lastWrite = { revision, parent, known, savedSettings, baseRaw };
+  baseRaw = payload;
+  known = new Set(local.keys());
+  savedSettings = structuredClone(settings);
+}
+
+async function saveStateNow() {
+  clearTimeout(persistTimer);
+  persistTimer = 0;
+  pending = true;
+  if (saving) return;
+  saving = true;
+  try {
+    while (pending && !persistTimer) {
+      await navigator.locks.request(stateStorageKey, async () => {
+        await settle();
+        writeInk();
+        pending = false;
+        await settle();
+      });
+    }
+  } catch {
+    showToast(t('inkUnsaved') + ' · ' + t('backupJson'), { durationMs: 4800 });
+  } finally { saving = false; }
 }
 
 function scheduleSave() {
+  pending = true;
   clearTimeout(persistTimer);
   persistTimer = setTimeout(saveStateNow, 180);
 }
+
+window.addEventListener('storage', event => {
+  if (event.key !== stateStorageKey && event.key !== null) return;
+  try {
+    if (event.newValue !== localStorage.getItem(stateStorageKey) || event.newValue === baseRaw) return;
+    const own = lastWrite;
+    lastWrite = null;
+    if (!event.newValue) {
+      removed = true;
+      return;
+    }
+    const peer = JSON.parse(event.newValue);
+    if (own && peer.revision && peer.revision !== own.revision && peer.parent === own.parent) {
+      known = own.known;
+      savedSettings = own.savedSettings;
+      baseRaw = own.baseRaw;
+      scheduleSave();
+    }
+  } catch { /* Recheck the current bytes on the next save. */ }
+});
+
+window.addEventListener('beforeunload', event => {
+  if (!pending) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
 
 // Top-layer Toast with optional Undo button (R098 + R099)
 function showToast(message, options = {}) {
@@ -3673,7 +3781,7 @@ document.addEventListener('visibilitychange', () => {
       cancelAnimationFrame(liveRafId);
       liveRafId = 0;
     }
-    saveStateNow();
+    if (pending) saveStateNow();
   }
 });
 
@@ -4233,6 +4341,8 @@ document.addEventListener('keydown', e => {
 
 // Initial boot
 safeLoadState();
+known = new Set(strokes.map(strokeId));
+savedSettings = structuredClone(settings);
 buildCharPresetButtons();
 buildOpacityButtons();
 buildGridButtons();

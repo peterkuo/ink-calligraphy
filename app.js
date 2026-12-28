@@ -62,9 +62,11 @@ function t(key) {
   return dict[key] ?? messages.en[key] ?? key;
 }
 
+let baseRaw = null;
 function safeLoadState() {
   try {
     const raw = localStorage.getItem(stateStorageKey);
+    baseRaw = raw;
     if (!raw) return;
     const data = JSON.parse(raw);
     if (!data || typeof data !== 'object' || data.schemaVersion !== SCHEMA_VERSION) return;
@@ -96,6 +98,7 @@ function safeLoadState() {
     }
     if (Array.isArray(data.strokes)) {
       strokes = sanitizeStrokes(data.strokes);
+      strokes.forEach((s, i) => strokeKeys.set(s, savedId(data, i)));
     }
   } catch {
     // Ignore corrupted storage and proceed with clean defaults.
@@ -138,23 +141,110 @@ function sanitizeStrokes(list) {
   return out;
 }
 
-function saveStateNow() {
-  try {
-    const payload = JSON.stringify({
-      schemaVersion: SCHEMA_VERSION,
-      settings,
-      strokes: strokes.slice(-MAX_STROKES)
-    });
-    localStorage.setItem(stateStorageKey, payload);
-  } catch {
-    // Quota exceeded or private browsing — keep running in memory safely.
+// Preserve stroke identity separately from the portable JSON drawing format.
+const strokeKeys = new WeakMap();
+let known = new Set();
+let savedSettings = {};
+let lastWrite = null;
+let removed = false;
+let pending = false;
+let saving = false;
+const settle = () => new Promise(resolve => setTimeout(resolve, 15));
+
+function strokeId(s) {
+  if (!strokeKeys.has(s)) strokeKeys.set(s, crypto.randomUUID());
+  return strokeKeys.get(s);
+}
+
+function savedId(data, index) {
+  return typeof data.strokeIds?.[index] === 'string' ? data.strokeIds[index] : 'legacy-' + index;
+}
+
+function writeInk() {
+  const raw = localStorage.getItem(stateStorageKey);
+  if (removed || (!raw && baseRaw)) throw Error('Drawing removed');
+  let disk;
+  try { disk = raw && JSON.parse(raw); }
+  catch (error) { if (raw !== baseRaw) throw error; }
+  if (raw !== baseRaw && (!Array.isArray(disk?.strokes) || disk.schemaVersion !== SCHEMA_VERSION)) {
+    throw Error('Unrecognized drawing');
   }
+  const previous = Array.isArray(disk?.strokes) ? disk.strokes : [];
+  const merged = new Map(previous.map((stroke, i) => [savedId(disk, i), stroke]));
+  if (merged.size !== previous.length) throw Error('Duplicate stroke');
+  const local = new Map(strokes.slice(-MAX_STROKES).map(s => [strokeId(s), s]));
+  // Undo or clear removes only visible strokes, never another tab's additions.
+  for (const id of known) if (!local.has(id)) merged.delete(id);
+  for (const [id, s] of local) if (!known.has(id)) merged.set(id, s);
+  if (merged.size > MAX_STROKES) throw Error('Drawing full');
+  const prefs = { ...disk?.settings };
+  for (const key of Object.keys(settings)) {
+    if (!(key in prefs) || JSON.stringify(savedSettings[key]) !== JSON.stringify(settings[key])) prefs[key] = settings[key];
+  }
+  const parent = disk?.revision || '';
+  const revision = crypto.randomUUID();
+  const payload = JSON.stringify({
+    schemaVersion: SCHEMA_VERSION, settings: prefs, strokes: [...merged.values()],
+    strokeIds: [...merged.keys()], parent, revision
+  });
+  localStorage.setItem(stateStorageKey, payload);
+  lastWrite = { revision, parent, known, savedSettings, baseRaw };
+  baseRaw = payload;
+  known = new Set(local.keys());
+  savedSettings = structuredClone(settings);
+}
+
+async function saveStateNow() {
+  clearTimeout(persistTimer);
+  persistTimer = 0;
+  pending = true;
+  if (saving) return;
+  saving = true;
+  try {
+    while (pending && !persistTimer) {
+      await navigator.locks.request(stateStorageKey, async () => {
+        await settle();
+        writeInk();
+        pending = false;
+        await settle();
+      });
+    }
+  } catch {
+    showToast(t('inkUnsaved') + ' · ' + t('backupJson'), { durationMs: 4800 });
+  } finally { saving = false; }
 }
 
 function scheduleSave() {
+  pending = true;
   clearTimeout(persistTimer);
   persistTimer = setTimeout(saveStateNow, 180);
 }
+
+window.addEventListener('storage', event => {
+  if (event.key !== stateStorageKey && event.key !== null) return;
+  try {
+    if (event.newValue !== localStorage.getItem(stateStorageKey) || event.newValue === baseRaw) return;
+    const own = lastWrite;
+    lastWrite = null;
+    if (!event.newValue) {
+      removed = true;
+      return;
+    }
+    const peer = JSON.parse(event.newValue);
+    if (own && peer.revision && peer.revision !== own.revision && peer.parent === own.parent) {
+      known = own.known;
+      savedSettings = own.savedSettings;
+      baseRaw = own.baseRaw;
+      scheduleSave();
+    }
+  } catch { /* Recheck the current bytes on the next save. */ }
+});
+
+window.addEventListener('beforeunload', event => {
+  if (!pending) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
 
 // Top-layer Toast with optional Undo button (R098 + R099)
 function showToast(message, options = {}) {
@@ -523,7 +613,7 @@ document.addEventListener('visibilitychange', () => {
       cancelAnimationFrame(liveRafId);
       liveRafId = 0;
     }
-    saveStateNow();
+    if (pending) saveStateNow();
   }
 });
 
@@ -1083,6 +1173,8 @@ document.addEventListener('keydown', e => {
 
 // Initial boot
 safeLoadState();
+known = new Set(strokes.map(strokeId));
+savedSettings = structuredClone(settings);
 buildCharPresetButtons();
 buildOpacityButtons();
 buildGridButtons();

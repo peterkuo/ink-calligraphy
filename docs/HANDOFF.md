@@ -68,3 +68,9 @@
 - **公關佇列**：已透過 `publish-app.mjs ink-calligraphy --sync --queue` 投遞至 `webApps` 待合批收錄。
 
 - 2026-12-27 (v002): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
+
+## 2026-12-28 · v003 跨頁儲存增量
+
+- INK-CALLIGRAPHY-P0-001 在 Web Locks 內比對向量筆跡 ID。復原、重做及清空只回放本頁修改，另一頁新增的筆跡須重開後查看。無鎖、跨頁超過 220 筆或配額不足時保留本頁並提示匯出 JSON。部署前的舊分頁仍使用舊版寫法。
+- Chrome 桌機、手機直橫向與單檔驗證原例、反序、同時寫、復原、匯入與新 ID。兩端空白及預填各 10 輪，含清除、延遲事件和第三頁。19 項自動測試、全站 8 道及專案煙霧通過，靜態 0 錯誤 2 警告。
+- [測試範圍](../tools/test-profile.json) 另列待實機，依 R227 r3 限本題獨立增量複驗。另需中心核對必要證據，未發布。

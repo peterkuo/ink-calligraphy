@@ -44,3 +44,16 @@
 ## 📥 第四層：近期討論收件區（待壓縮）
 
 （目前無）
+## 領域與參考關係
+
+向量筆跡用獨立 ID 比對，不因切到背景就寫回整張紙。既有無 ID 的筆跡按原索引辨認。復原、清空僅移除本頁所見筆跡，跨頁合計超過 220 筆時留在本頁並提示匯出 JSON。
+
+```knowledge-links
+{
+  "app":"ink-calligraphy",
+  "domain":"影像／畫布",
+  "secondary":["向量筆跡與本機儲存"],
+  "families":["KNOWLEDGE-IMAGE-CANVAS"],
+  "links":[{"source":"free-board","version":"v003","type":"reference","align":"沿用鎖內逐項合併與同父修訂偵測，另驗筆跡 ID、清空復原及兩側像素","triggers":["storage","R204"],"differences":[]}]
+}
+```
